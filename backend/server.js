@@ -214,27 +214,47 @@ app.post("/webhook", async function (req, res) {
         const lat = event.message.latitude;
         const lng = event.message.longitude;
         const sport = session.sport;
+        const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+
+        // 共用：呼叫新版 Places API (New)（必須用 POST + Header 傳遞 Key）
+        const searchPlacesNew = async (queryText, radiusMeters) => {
+          const response = await axios.post(
+            "https://places.googleapis.com/v1/places:searchText",
+            {
+              textQuery: queryText,
+              locationBias: {
+                circle: {
+                  center: { latitude: lat, longitude: lng },
+                  radius: radiusMeters,
+                },
+              },
+              maxResultCount: 10,
+              languageCode: "zh-TW",
+            },
+            {
+              headers: {
+                "Content-Type": "application/json",
+                "X-Goog-Api-Key": apiKey,
+                "X-Goog-FieldMask":
+                  "places.id,places.displayName,places.formattedAddress",
+              },
+            },
+          );
+          return response.data.places || [];
+        };
 
         // 1. 處理「我要揪團」的場地搜尋
         if (session.step === "get_location") {
           try {
-            const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-            const keyword = `${sport}場`;
-            const mapsUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=5000&keyword=${encodeURIComponent(keyword)}&key=${apiKey}`;
+            let results = await searchPlacesNew(`${sport}場`, 5000.0);
 
-            const response = await axios.get(mapsUrl);
-            const results = response.data.results;
-
-            let venues = [];
-            if (results && results.length > 0) {
-              venues = results.map((item) => ({ name: item.name }));
-            } else {
-              const fallbackUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=8000&keyword=${encodeURIComponent("運動中心")}&key=${apiKey}`;
-              const fallbackRes = await axios.get(fallbackUrl);
-              venues = fallbackRes.data.results.map((item) => ({
-                name: item.name,
-              }));
+            if (results.length === 0) {
+              results = await searchPlacesNew("運動中心", 8000.0);
             }
+
+            let venues = results.map((item) => ({
+              name: item.displayName?.text || "未命名場地",
+            }));
 
             if (venues.length === 0) {
               venues = [{ name: "附近運動中心" }];
@@ -246,7 +266,10 @@ app.post("/webhook", async function (req, res) {
               messages: [msg],
             });
           } catch (error) {
-            console.error("Google Maps API 查詢失敗：", error.message);
+            console.error(
+              "Google Maps API 查詢失敗：",
+              error.response?.data || error.message,
+            );
             await client.replyMessage({
               replyToken: event.replyToken,
               messages: [
@@ -261,14 +284,9 @@ app.post("/webhook", async function (req, res) {
         // 2. 處理「純找場地」的搜尋
         else if (session.step === "search_get_location") {
           try {
-            const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-            const keyword = `${sport}場`;
-            const mapsUrl = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=3000&keyword=${encodeURIComponent(keyword)}&language=zh-TW&key=${apiKey}`;
+            const results = await searchPlacesNew(`${sport}場`, 3000.0);
 
-            const response = await axios.get(mapsUrl);
-            const results = response.data.results;
-
-            if (!results || results.length === 0) {
+            if (results.length === 0) {
               await client.replyMessage({
                 replyToken: event.replyToken,
                 messages: [
@@ -280,9 +298,9 @@ app.post("/webhook", async function (req, res) {
               });
             } else {
               const venues = results.map((item) => ({
-                name: item.name,
-                address: item.vicinity || "地址請見地圖",
-                place_id: item.place_id,
+                name: item.displayName?.text || "未命名場地",
+                address: item.formattedAddress || "地址請見地圖",
+                place_id: item.id,
               }));
 
               const flexMsg = generateNearbyVenuesFlex(venues, sport);
@@ -293,7 +311,10 @@ app.post("/webhook", async function (req, res) {
             }
             delete userSessions[userId];
           } catch (error) {
-            console.error("Google Places API 查詢失敗：", error.message);
+            console.error(
+              "Google Places API 查詢失敗：",
+              error.response?.data || error.message,
+            );
             await client.replyMessage({
               replyToken: event.replyToken,
               messages: [
