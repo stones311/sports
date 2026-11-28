@@ -190,21 +190,41 @@ app.post("/webhook", async function (req, res) {
               replyToken: event.replyToken,
               messages: [generateHostChoiceMessage(locationName)],
             });
+          } else {
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                {
+                  type: "text",
+                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
+                },
+              ],
+            });
           }
         } else if (userText.startsWith("設定地區 ")) {
           const session = userSessions[userId];
-          if (session && session.step === "select_host_region") {
-            session.regionLabel = userText.replace("設定地區 ", "");
+          if (session) {
+            session.regionLabel = userText.replace("設定地區 ", "").trim();
             session.step = "select_total_capacity";
 
             await client.replyMessage({
               replyToken: event.replyToken,
               messages: [generateTotalCapacityMessage()],
             });
+          } else {
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                {
+                  type: "text",
+                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
+                },
+              ],
+            });
           }
         } else if (userText.startsWith("總人數 ")) {
           const session = userSessions[userId];
-          if (session && session.step === "select_total_capacity") {
+          if (session) {
             const capacity = parseInt(userText.replace("總人數 ", ""), 10);
             session.totalCapacity = isNaN(capacity) ? 4 : capacity;
             session.step = "select_current_count";
@@ -213,10 +233,20 @@ app.post("/webhook", async function (req, res) {
               replyToken: event.replyToken,
               messages: [generateCurrentCountMessage(session.totalCapacity)],
             });
+          } else {
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                {
+                  type: "text",
+                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
+                },
+              ],
+            });
           }
         } else if (userText.startsWith("目前人數 ")) {
           const session = userSessions[userId];
-          if (session && session.step === "select_current_count") {
+          if (session) {
             const rawCount = userText.replace("目前人數 ", "").trim();
             session.currentCount = rawCount === "" ? 0 : parseInt(rawCount, 10);
             session.step = "confirm_event";
@@ -225,10 +255,20 @@ app.post("/webhook", async function (req, res) {
               replyToken: event.replyToken,
               messages: [generateConfirmEventFlex(session)],
             });
+          } else {
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                {
+                  type: "text",
+                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
+                },
+              ],
+            });
           }
         } else if (userText === "確認發布揪團") {
           const session = userSessions[userId];
-          if (session && session.step === "confirm_event") {
+          if (session) {
             const emoji = getSportEmoji(session.sport);
             const eventRecord = {
               id: `evt_${Date.now()}`,
@@ -263,6 +303,16 @@ app.post("/webhook", async function (req, res) {
             await client.replyMessage({
               replyToken: event.replyToken,
               messages: [flexCard],
+            });
+          } else {
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                {
+                  type: "text",
+                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
+                },
+              ],
             });
           }
         }

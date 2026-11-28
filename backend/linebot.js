@@ -89,7 +89,7 @@ function generateDatePickerMessage(sport) {
 
   return {
     type: "text",
-    text: `您選擇了【${sport}】👍\n請點擊下方按鈕選擇活動日期（填錯可點返回上一題）：`,
+    text: `您選擇了【${sport}】👍\n請點擊下方按鈕選擇活動日期：`,
     quickReply: appendBackButton({
       items: [
         {
@@ -114,7 +114,7 @@ function generateDatePickerMessage(sport) {
 function generateTimePickerMessage(sport, dateStr) {
   return {
     type: "text",
-    text: `已選擇日期【${dateStr}】👍\n請點擊下方按鈕選擇開始時間（填錯可點返回上一題）：`,
+    text: `已選擇日期【${dateStr}】👍\n請點擊下方按鈕選擇開始時間：`,
     quickReply: appendBackButton({
       items: [
         {
@@ -324,7 +324,7 @@ function generateCurrentCountMessage(totalCapacity) {
 
   return {
     type: "text",
-    text: `總需求 ${totalCapacity} 人，請問『目前已有幾位球友』？`,
+    text: `總需求 ${totalCapacity} 人，請問『目前缺幾位球友』？`,
     quickReply: appendBackButton({ items }),
   };
 }
