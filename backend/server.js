@@ -7,7 +7,7 @@ const {
   generateDatePickerMessage,
   generateTimePickerMessage,
   generateLocationRequestMessage,
-  generateNearbyLocationsMessage,
+  generateNearbyLocationsFlex,
   generateHostChoiceMessage,
   generateTotalCapacityMessage,
   generateCurrentCountMessage,
@@ -243,7 +243,7 @@ app.post("/webhook", async function (req, res) {
           return response.data.places || [];
         };
 
-        // 1. 處理「我要揪團」的場地搜尋
+        // 1. 處理「我要揪團」的場地搜尋（改用 Flex 輪播卡片顯示名稱、地址、看地圖與選場地）
         if (session.step === "get_location") {
           try {
             let results = await searchPlacesNew(`${sport}場`, 5000.0);
@@ -254,16 +254,17 @@ app.post("/webhook", async function (req, res) {
 
             let venues = results.map((item) => ({
               name: item.displayName?.text || "未命名場地",
+              address: item.formattedAddress || "地址未提供",
             }));
 
             if (venues.length === 0) {
-              venues = [{ name: "附近運動中心" }];
+              venues = [{ name: "附近運動中心", address: "請自行確認地址" }];
             }
 
-            const msg = generateNearbyLocationsMessage(venues);
+            const flexMsg = generateNearbyLocationsFlex(venues, sport);
             await client.replyMessage({
               replyToken: event.replyToken,
-              messages: [msg],
+              messages: [flexMsg],
             });
           } catch (error) {
             console.error(

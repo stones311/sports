@@ -125,7 +125,7 @@ function generateLocationRequestMessage(sport, dateStr, timeStr) {
 }
 
 /**
- * 步驟五：顯示附近的運動場清單
+ * 步驟五（備用）：顯示附近的運動場清單（Quick Reply）
  */
 function generateNearbyLocationsMessage(venues) {
   const items = venues.slice(0, 13).map((venue) => ({
@@ -141,6 +141,83 @@ function generateNearbyLocationsMessage(venues) {
     type: "text",
     text: "🏟️ 幫您找到以下附近的運動場，請點選要舉辦的場地：",
     quickReply: { items },
+  };
+}
+
+/**
+ * 步驟五：顯示附近的運動場輪播卡片（含地址、開地圖看位置按鈕、確認選擇按鈕）
+ */
+function generateNearbyLocationsFlex(venues, sport) {
+  const bubbles = venues.slice(0, 10).map((venue) => {
+    const query = venue.address ? `${venue.name} ${venue.address}` : venue.name;
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+
+    return {
+      type: "bubble",
+      size: "kilo",
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "sm",
+        paddingAll: "lg",
+        contents: [
+          {
+            type: "text",
+            text: venue.name,
+            weight: "bold",
+            size: "md",
+            color: "#0d47a1",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `📍 ${venue.address || "地址未提供"}`,
+            size: "xs",
+            color: "#555555",
+            wrap: true,
+            margin: "sm",
+          },
+        ],
+      },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        spacing: "sm",
+        paddingAll: "md",
+        contents: [
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            action: {
+              type: "uri",
+              label: "🗺️ 開地圖看位置",
+              uri: mapUrl,
+            },
+          },
+          {
+            type: "button",
+            style: "primary",
+            color: "#007aff",
+            height: "sm",
+            action: {
+              type: "message",
+              label: "✅ 選這個場地",
+              text: `選擇場地 ${venue.name}`,
+            },
+          },
+        ],
+      },
+    };
+  });
+
+  return {
+    type: "flex",
+    altText: `為您找到附近的${sport}場地，請左右滑動確認位置後選擇`,
+    contents: {
+      type: "carousel",
+      contents: bubbles,
+    },
   };
 }
 
@@ -571,6 +648,7 @@ module.exports = {
   generateTimePickerMessage,
   generateLocationRequestMessage,
   generateNearbyLocationsMessage,
+  generateNearbyLocationsFlex,
   generateHostChoiceMessage,
   generateTotalCapacityMessage,
   generateCurrentCountMessage,
