@@ -249,7 +249,10 @@ app.post("/webhook", async function (req, res) {
             replyToken: event.replyToken,
             messages: [generateCurrentCountMessage(session.totalCapacity)],
           });
-        } else if (userText.startsWith("目前人數 ")) {
+        } else if (
+          userText.startsWith("缺幾人 ") ||
+          userText.startsWith("目前人數 ")
+        ) {
           const session = userSessions[userId] || {
             sport: "羽球",
             dateStr: "未填寫",
@@ -258,8 +261,17 @@ app.post("/webhook", async function (req, res) {
             regionLabel: "北 (北北基)",
             totalCapacity: 4,
           };
-          const rawCount = userText.replace("目前人數 ", "").trim();
-          session.currentCount = rawCount === "" ? 0 : parseInt(rawCount, 10);
+          const totalCap = session.totalCapacity || 4;
+          const rawNum = parseInt(
+            userText.replace(/^(缺幾人|目前人數)\s*/, "").trim(),
+            10,
+          );
+          const safeMissing = isNaN(rawNum)
+            ? 0
+            : Math.min(Math.max(rawNum, 0), totalCap);
+
+          session.missingCount = safeMissing;
+          session.currentCount = Math.max(totalCap - safeMissing, 0);
           session.step = "confirm_event";
           userSessions[userId] = session;
 
@@ -276,8 +288,17 @@ app.post("/webhook", async function (req, res) {
             regionLabel: "北 (北北基)",
             totalCapacity: 4,
             currentCount: 0,
+            missingCount: 4,
           };
+          const totalCap = session.totalCapacity || 4;
+          const currentCnt = Number.isInteger(session.currentCount)
+            ? session.currentCount
+            : 0;
+          const missingCnt = Number.isInteger(session.missingCount)
+            ? session.missingCount
+            : Math.max(totalCap - currentCnt, 0);
           const emoji = getSportEmoji(session.sport);
+
           const eventRecord = {
             id: `evt_${Date.now()}`,
             hostUserId: userId,
@@ -287,8 +308,9 @@ app.post("/webhook", async function (req, res) {
             timeStr: session.timeStr,
             locationName: session.locationName,
             regionLabel: session.regionLabel,
-            totalCapacity: session.totalCapacity,
-            currentCount: session.currentCount,
+            totalCapacity: totalCap,
+            currentCount: currentCnt,
+            missingCount: missingCnt,
             publishedToExplore: true,
             createdAt: new Date().toISOString(),
           };
@@ -302,8 +324,9 @@ app.post("/webhook", async function (req, res) {
             timeStr: session.timeStr,
             locationName: session.locationName,
             regionLabel: session.regionLabel,
-            totalCapacity: session.totalCapacity,
-            currentCount: session.currentCount,
+            totalCapacity: totalCap,
+            currentCount: currentCnt,
+            missingCount: missingCnt,
           });
 
           delete userSessions[userId];

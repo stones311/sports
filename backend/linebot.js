@@ -305,19 +305,19 @@ function generateTotalCapacityMessage() {
 }
 
 /**
- * 步驟八：選擇目前已有幾人（含返回上一題）
+ * 步驟八：選擇目前缺幾位球友（含返回上一題，由後台換算已有人數 = 總人數 - 缺幾位）
  */
 function generateCurrentCountMessage(totalCapacity) {
   const items = [];
-  const maxLimit = Math.min(totalCapacity - 1, 12);
+  const maxMissing = Math.min(Math.max(totalCapacity - 1, 0), 12);
 
-  for (let i = 0; i <= maxLimit; i++) {
+  for (let i = 0; i <= maxMissing; i++) {
     items.push({
       type: "action",
       action: {
         type: "message",
-        label: `${i} 人`,
-        text: `目前人數 ${i}`,
+        label: `缺 ${i} 人`,
+        text: `缺幾人 ${i}`,
       },
     });
   }
@@ -346,6 +346,9 @@ function generateConfirmEventFlex(eventData = {}) {
   const currentCount = Number.isInteger(eventData.currentCount)
     ? eventData.currentCount
     : 0;
+  const missingCount = Number.isInteger(eventData.missingCount)
+    ? eventData.missingCount
+    : Math.max(totalCapacity - currentCount, 0);
 
   return {
     type: "flex",
@@ -413,7 +416,7 @@ function generateConfirmEventFlex(eventData = {}) {
           },
           {
             type: "text",
-            text: `👥 人數設定：目前 ${currentCount} / 總共 ${totalCapacity} 人`,
+            text: `👥 人數設定：目前 ${currentCount} / ${totalCapacity} 人（缺 ${missingCount} 人）`,
             color: "#1DB446",
             size: "sm",
             weight: "bold",
@@ -474,6 +477,9 @@ function generateCreateEventFlex(eventData = {}) {
     eventData.totalCapacity !== undefined && eventData.totalCapacity !== null
       ? parseInt(eventData.totalCapacity, 10)
       : 4;
+  const missingCount = Number.isInteger(eventData.missingCount)
+    ? eventData.missingCount
+    : Math.max(totalCapacity - currentCount, 0);
 
   const percentage = Math.min(
     Math.round((currentCount / totalCapacity) * 100),
@@ -581,7 +587,7 @@ function generateCreateEventFlex(eventData = {}) {
           },
           {
             type: "text",
-            text: `目前報名 ${currentCount} / ${totalCapacity} 人`,
+            text: `目前報名 ${currentCount} / ${totalCapacity} 人（缺 ${missingCount} 人）`,
             color: "#1DB446",
             size: "md",
             weight: "bold",
