@@ -4,7 +4,7 @@
 function generateSportChoiceMessage() {
   return {
     type: "text",
-    text: "🏟️ 請問您這次想要舉辦哪一種運動？請點選下方選項：",
+    text: "🏟️ 請問您這次想要舉辦哪一種運動？",
     quickReply: {
       items: [
         {
@@ -60,7 +60,7 @@ function generateDatePickerMessage(sport) {
 
   return {
     type: "text",
-    text: `您選擇了【${sport}】👍\n請點擊下方按鈕，使用內建日曆滾輪選擇活動日期：`,
+    text: `您選擇了【${sport}】👍\n請點擊下方按鈕選擇活動日期：`,
     quickReply: {
       items: [
         {
@@ -85,7 +85,7 @@ function generateDatePickerMessage(sport) {
 function generateTimePickerMessage(sport, dateStr) {
   return {
     type: "text",
-    text: `已選擇日期【${dateStr}】👍\n請點擊下方按鈕，使用內建滾輪選擇開始時間：`,
+    text: `已選擇日期【${dateStr}】👍\n請點擊下方按鈕選擇開始時間：`,
     quickReply: {
       items: [
         {
@@ -109,7 +109,7 @@ function generateTimePickerMessage(sport, dateStr) {
 function generateLocationRequestMessage(sport, dateStr, timeStr) {
   return {
     type: "text",
-    text: `已選擇【${dateStr} ${timeStr}】👍\n最後請點擊下方按鈕傳送您的目前位置，我們將為您自動尋找附近的${sport}場地：`,
+    text: `已選擇【${dateStr} ${timeStr}】👍\n請點擊下方按鈕傳送您的目前位置，我們將為您尋找附近的${sport}場地：`,
     quickReply: {
       items: [
         {
@@ -208,7 +208,7 @@ function generateTotalCapacityMessage() {
 
   return {
     type: "text",
-    text: "👥 【設定總需求人數】\n請直接選擇這次活動需要的總人數（1 ~ 13 人）：",
+    text: "👥 【設定總需求人數】\n請選擇這次活動需要的總人數：",
     quickReply: { items },
   };
 }
@@ -233,7 +233,7 @@ function generateCurrentCountMessage(totalCapacity) {
 
   return {
     type: "text",
-    text: `總需求 ${totalCapacity} 人（您已算在內），請問『目前除了您以外還有幾位』？請點選下方按鈕：`,
+    text: `總需求 ${totalCapacity} 人，請問『目前還缺幾位球友』？`,
     quickReply: { items },
   };
 }
