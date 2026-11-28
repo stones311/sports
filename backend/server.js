@@ -36,6 +36,29 @@ app.use(express.json());
 const userSessions = {};
 const publishedEvents = [];
 
+function calcDistanceKm(lat1, lng1, lat2, lng2) {
+  if (
+    typeof lat2 !== "number" ||
+    typeof lng2 !== "number" ||
+    Number.isNaN(lat2) ||
+    Number.isNaN(lng2)
+  ) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
 async function handleBackStep(userId, replyToken) {
   const session = userSessions[userId];
   if (!session) {
@@ -180,141 +203,115 @@ app.post("/webhook", async function (req, res) {
             messages: [generateDatePickerMessage(sport)],
           });
         } else if (userText.startsWith("選擇場地 ")) {
-          const locationName = userText.replace("選擇場地 ", "");
-          const session = userSessions[userId];
-          if (session) {
-            session.locationName = locationName;
-            session.step = "select_host_region";
+          const locationName = userText.replace("選擇場地 ", "").trim();
+          const session = userSessions[userId] || {
+            sport: "羽球",
+            dateStr: "未填寫",
+            timeStr: "未填寫",
+          };
+          session.locationName = locationName || "未命名場地";
+          session.step = "select_host_region";
+          userSessions[userId] = session;
 
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [generateHostChoiceMessage(locationName)],
-            });
-          } else {
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [
-                {
-                  type: "text",
-                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
-                },
-              ],
-            });
-          }
+          await client.replyMessage({
+            replyToken: event.replyToken,
+            messages: [generateHostChoiceMessage(session.locationName)],
+          });
         } else if (userText.startsWith("設定地區 ")) {
-          const session = userSessions[userId];
-          if (session) {
-            session.regionLabel = userText.replace("設定地區 ", "").trim();
-            session.step = "select_total_capacity";
+          const session = userSessions[userId] || {
+            sport: "羽球",
+            dateStr: "未填寫",
+            timeStr: "未填寫",
+            locationName: "綜合運動中心",
+          };
+          session.regionLabel = userText.replace("設定地區 ", "").trim();
+          session.step = "select_total_capacity";
+          userSessions[userId] = session;
 
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [generateTotalCapacityMessage()],
-            });
-          } else {
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [
-                {
-                  type: "text",
-                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
-                },
-              ],
-            });
-          }
+          await client.replyMessage({
+            replyToken: event.replyToken,
+            messages: [generateTotalCapacityMessage()],
+          });
         } else if (userText.startsWith("總人數 ")) {
-          const session = userSessions[userId];
-          if (session) {
-            const capacity = parseInt(userText.replace("總人數 ", ""), 10);
-            session.totalCapacity = isNaN(capacity) ? 4 : capacity;
-            session.step = "select_current_count";
+          const session = userSessions[userId] || {
+            sport: "羽球",
+            dateStr: "未填寫",
+            timeStr: "未填寫",
+            locationName: "綜合運動中心",
+            regionLabel: "北 (北北基)",
+          };
+          const capacity = parseInt(userText.replace("總人數 ", ""), 10);
+          session.totalCapacity = isNaN(capacity) ? 4 : capacity;
+          session.step = "select_current_count";
+          userSessions[userId] = session;
 
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [generateCurrentCountMessage(session.totalCapacity)],
-            });
-          } else {
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [
-                {
-                  type: "text",
-                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
-                },
-              ],
-            });
-          }
+          await client.replyMessage({
+            replyToken: event.replyToken,
+            messages: [generateCurrentCountMessage(session.totalCapacity)],
+          });
         } else if (userText.startsWith("目前人數 ")) {
-          const session = userSessions[userId];
-          if (session) {
-            const rawCount = userText.replace("目前人數 ", "").trim();
-            session.currentCount = rawCount === "" ? 0 : parseInt(rawCount, 10);
-            session.step = "confirm_event";
+          const session = userSessions[userId] || {
+            sport: "羽球",
+            dateStr: "未填寫",
+            timeStr: "未填寫",
+            locationName: "綜合運動中心",
+            regionLabel: "北 (北北基)",
+            totalCapacity: 4,
+          };
+          const rawCount = userText.replace("目前人數 ", "").trim();
+          session.currentCount = rawCount === "" ? 0 : parseInt(rawCount, 10);
+          session.step = "confirm_event";
+          userSessions[userId] = session;
 
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [generateConfirmEventFlex(session)],
-            });
-          } else {
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [
-                {
-                  type: "text",
-                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
-                },
-              ],
-            });
-          }
+          await client.replyMessage({
+            replyToken: event.replyToken,
+            messages: [generateConfirmEventFlex(session)],
+          });
         } else if (userText === "確認發布揪團") {
-          const session = userSessions[userId];
-          if (session) {
-            const emoji = getSportEmoji(session.sport);
-            const eventRecord = {
-              id: `evt_${Date.now()}`,
-              hostUserId: userId,
-              emoji,
-              sport: session.sport,
-              dateStr: session.dateStr,
-              timeStr: session.timeStr,
-              locationName: session.locationName,
-              regionLabel: session.regionLabel,
-              totalCapacity: session.totalCapacity,
-              currentCount: session.currentCount,
-              publishedToExplore: true,
-              createdAt: new Date().toISOString(),
-            };
+          const session = userSessions[userId] || {
+            sport: "羽球",
+            dateStr: "未填寫",
+            timeStr: "未填寫",
+            locationName: "綜合運動中心",
+            regionLabel: "北 (北北基)",
+            totalCapacity: 4,
+            currentCount: 0,
+          };
+          const emoji = getSportEmoji(session.sport);
+          const eventRecord = {
+            id: `evt_${Date.now()}`,
+            hostUserId: userId,
+            emoji,
+            sport: session.sport,
+            dateStr: session.dateStr,
+            timeStr: session.timeStr,
+            locationName: session.locationName,
+            regionLabel: session.regionLabel,
+            totalCapacity: session.totalCapacity,
+            currentCount: session.currentCount,
+            publishedToExplore: true,
+            createdAt: new Date().toISOString(),
+          };
 
-            publishedEvents.unshift(eventRecord);
+          publishedEvents.unshift(eventRecord);
 
-            const flexCard = generateCreateEventFlex({
-              emoji,
-              sport: session.sport,
-              dateStr: session.dateStr,
-              timeStr: session.timeStr,
-              locationName: session.locationName,
-              regionLabel: session.regionLabel,
-              totalCapacity: session.totalCapacity,
-              currentCount: session.currentCount,
-            });
+          const flexCard = generateCreateEventFlex({
+            emoji,
+            sport: session.sport,
+            dateStr: session.dateStr,
+            timeStr: session.timeStr,
+            locationName: session.locationName,
+            regionLabel: session.regionLabel,
+            totalCapacity: session.totalCapacity,
+            currentCount: session.currentCount,
+          });
 
-            delete userSessions[userId];
+          delete userSessions[userId];
 
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [flexCard],
-            });
-          } else {
-            await client.replyMessage({
-              replyToken: event.replyToken,
-              messages: [
-                {
-                  type: "text",
-                  text: "填寫狀態已逾時或重置，請輸入「我要揪團」重新開始。",
-                },
-              ],
-            });
-          }
+          await client.replyMessage({
+            replyToken: event.replyToken,
+            messages: [flexCard],
+          });
         }
       } else if (event.type === "postback") {
         const data = event.postback.data;
@@ -388,7 +385,7 @@ app.post("/webhook", async function (req, res) {
                 "Content-Type": "application/json",
                 "X-Goog-Api-Key": apiKey,
                 "X-Goog-FieldMask":
-                  "places.id,places.displayName,places.formattedAddress",
+                  "places.id,places.displayName,places.formattedAddress,places.location",
               },
             },
           );
@@ -403,13 +400,27 @@ app.post("/webhook", async function (req, res) {
               results = await searchPlacesNew("運動中心", 8000.0);
             }
 
-            let venues = results.map((item) => ({
-              name: item.displayName?.text || "未命名場地",
-              address: item.formattedAddress || "地址未提供",
-            }));
+            let venues = results.map((item) => {
+              const pLat = item.location?.latitude;
+              const pLng = item.location?.longitude;
+              const distanceKm = calcDistanceKm(lat, lng, pLat, pLng);
+              return {
+                name: item.displayName?.text || "未命名場地",
+                address: item.formattedAddress || "地址未提供",
+                distanceKm,
+              };
+            });
+
+            venues.sort((a, b) => a.distanceKm - b.distanceKm);
 
             if (venues.length === 0) {
-              venues = [{ name: "附近運動中心", address: "請自行確認地址" }];
+              venues = [
+                {
+                  name: "附近運動中心",
+                  address: "請自行確認地址",
+                  distanceKm: null,
+                },
+              ];
             }
 
             session.step = "select_location";
@@ -460,11 +471,19 @@ app.post("/webhook", async function (req, res) {
                 ],
               });
             } else {
-              const venues = results.map((item) => ({
-                name: item.displayName?.text || "未命名場地",
-                address: item.formattedAddress || "地址請見地圖",
-                place_id: item.id,
-              }));
+              const venues = results
+                .map((item) => {
+                  const pLat = item.location?.latitude;
+                  const pLng = item.location?.longitude;
+                  const distanceKm = calcDistanceKm(lat, lng, pLat, pLng);
+                  return {
+                    name: item.displayName?.text || "未命名場地",
+                    address: item.formattedAddress || "地址請見地圖",
+                    place_id: item.id,
+                    distanceKm,
+                  };
+                })
+                .sort((a, b) => a.distanceKm - b.distanceKm);
 
               const flexMsg = generateNearbyVenuesFlex(venues, sport);
               await client.replyMessage({

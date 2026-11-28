@@ -154,12 +154,16 @@ function generateLocationRequestMessage(sport, dateStr, timeStr) {
 }
 
 /**
- * 步驟五：顯示附近的運動場輪播卡片（含地址、開地圖看位置按鈕、確認選擇按鈕）
+ * 步驟五：顯示附近的運動場輪播卡片（已依距離由近到遠排序，左到右排過去）
  */
 function generateNearbyLocationsFlex(venues, sport) {
   const bubbles = venues.slice(0, 10).map((venue) => {
     const query = venue.address ? `${venue.name} ${venue.address}` : venue.name;
     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+    const distText =
+      typeof venue.distanceKm === "number"
+        ? `📏 距離約 ${venue.distanceKm.toFixed(1)} 公里`
+        : "📏 距離未提供";
 
     return {
       type: "bubble",
@@ -177,6 +181,15 @@ function generateNearbyLocationsFlex(venues, sport) {
             size: "md",
             color: "#0d47a1",
             wrap: true,
+          },
+          {
+            type: "text",
+            text: distText,
+            weight: "bold",
+            size: "xs",
+            color: "#1DB446",
+            wrap: true,
+            margin: "xs",
           },
           {
             type: "text",
@@ -222,7 +235,7 @@ function generateNearbyLocationsFlex(venues, sport) {
 
   return {
     type: "flex",
-    altText: `為您找到附近的${sport}場地，請左右滑動確認位置後選擇`,
+    altText: `為您找到附近的${sport}場地（由近到遠），請左右滑動確認位置後選擇`,
     contents: {
       type: "carousel",
       contents: bubbles,
@@ -719,11 +732,15 @@ function generateSearchLocationRequestMessage(sport) {
 }
 
 /**
- * 【場地查詢】步驟三：顯示附近場地結果卡片
+ * 【場地查詢】步驟三：顯示附近場地結果卡片（由近到遠）
  */
 function generateNearbyVenuesFlex(venues, sport) {
   const bubbles = venues.slice(0, 10).map((venue) => {
     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue.name)}&query_place_id=${venue.place_id}`;
+    const distText =
+      typeof venue.distanceKm === "number"
+        ? `📏 距離約 ${venue.distanceKm.toFixed(1)} 公里`
+        : "";
 
     return {
       type: "bubble",
@@ -742,6 +759,19 @@ function generateNearbyVenuesFlex(venues, sport) {
             color: "#0d47a1",
             wrap: true,
           },
+          ...(distText
+            ? [
+                {
+                  type: "text",
+                  text: distText,
+                  weight: "bold",
+                  size: "xs",
+                  color: "#1DB446",
+                  wrap: true,
+                  margin: "xs",
+                },
+              ]
+            : []),
           {
             type: "text",
             text: `📍 ${venue.address}`,
@@ -775,7 +805,7 @@ function generateNearbyVenuesFlex(venues, sport) {
 
   return {
     type: "flex",
-    altText: `為您找到附近的${sport}場地`,
+    altText: `為您找到附近的${sport}場地（由近到遠）`,
     contents: {
       type: "carousel",
       contents: bubbles,
