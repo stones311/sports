@@ -295,11 +295,11 @@ function generateHostChoiceMessage(locationName) {
 }
 
 /**
- * 步驟七：選擇總需求人數（1 ~ 13 人，含返回上一題）
+ * 步驟七：選擇總需求人數（1 ~ 12 人，含返回上一題，共 13 個 quickReply items）
  */
 function generateTotalCapacityMessage() {
   const items = [];
-  for (let i = 1; i <= 13; i++) {
+  for (let i = 1; i <= 12; i++) {
     items.push({
       type: "action",
       action: {
@@ -320,22 +320,24 @@ function generateTotalCapacityMessage() {
 /**
  * 步驟八：選擇目前已有幾人（含返回上一題）
  */
-function generateTotalCapacityMessage() {
+function generateCurrentCountMessage(totalCapacity) {
   const items = [];
-  for (let i = 1; i <= 12; i++) {
+  const maxLimit = Math.min(totalCapacity - 1, 12);
+
+  for (let i = 0; i <= maxLimit; i++) {
     items.push({
       type: "action",
       action: {
         type: "message",
         label: `${i} 人`,
-        text: `總人數 ${i}`,
+        text: `目前人數 ${i}`,
       },
     });
   }
 
   return {
     type: "text",
-    text: "👥 【設定總需求人數】\n請選擇這次活動需要的總人數：",
+    text: `總需求 ${totalCapacity} 人，請問『目前缺幾位球友』？`,
     quickReply: appendBackButton({ items }),
   };
 }

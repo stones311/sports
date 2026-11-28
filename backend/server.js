@@ -217,14 +217,14 @@ app.post("/webhook", async function (req, res) {
             replyToken: event.replyToken,
             messages: [generateHostChoiceMessage(session.locationName)],
           });
-        } else if (userText.startsWith("設定地區 ")) {
+        } else if (userText.startsWith("設定地區")) {
           const session = userSessions[userId] || {
             sport: "羽球",
             dateStr: "未填寫",
             timeStr: "未填寫",
             locationName: "綜合運動中心",
           };
-          session.regionLabel = userText.replace("設定地區 ", "").trim();
+          session.regionLabel = userText.replace(/^設定地區\s*/, "").trim();
           session.step = "select_total_capacity";
           userSessions[userId] = session;
 
