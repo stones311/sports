@@ -160,10 +160,6 @@ function generateNearbyLocationsFlex(venues, sport) {
   const bubbles = venues.slice(0, 10).map((venue) => {
     const query = venue.address ? `${venue.name} ${venue.address}` : venue.name;
     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-    const distText =
-      typeof venue.distanceKm === "number"
-        ? `📏 距離約 ${venue.distanceKm.toFixed(1)} 公里`
-        : "📏 距離未提供";
 
     return {
       type: "bubble",
@@ -181,15 +177,6 @@ function generateNearbyLocationsFlex(venues, sport) {
             size: "md",
             color: "#0d47a1",
             wrap: true,
-          },
-          {
-            type: "text",
-            text: distText,
-            weight: "bold",
-            size: "xs",
-            color: "#1DB446",
-            wrap: true,
-            margin: "xs",
           },
           {
             type: "text",
@@ -538,7 +525,7 @@ function generateCreateEventFlex(eventData = {}) {
           },
           {
             type: "text",
-            text: "已發布探索揪團",
+            text: "已發布",
             color: "#1DB446",
             align: "end",
             weight: "bold",
@@ -737,10 +724,6 @@ function generateSearchLocationRequestMessage(sport) {
 function generateNearbyVenuesFlex(venues, sport) {
   const bubbles = venues.slice(0, 10).map((venue) => {
     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue.name)}&query_place_id=${venue.place_id}`;
-    const distText =
-      typeof venue.distanceKm === "number"
-        ? `📏 距離約 ${venue.distanceKm.toFixed(1)} 公里`
-        : "";
 
     return {
       type: "bubble",
@@ -759,19 +742,6 @@ function generateNearbyVenuesFlex(venues, sport) {
             color: "#0d47a1",
             wrap: true,
           },
-          ...(distText
-            ? [
-                {
-                  type: "text",
-                  text: distText,
-                  weight: "bold",
-                  size: "xs",
-                  color: "#1DB446",
-                  wrap: true,
-                  margin: "xs",
-                },
-              ]
-            : []),
           {
             type: "text",
             text: `📍 ${venue.address}`,
@@ -805,7 +775,7 @@ function generateNearbyVenuesFlex(venues, sport) {
 
   return {
     type: "flex",
-    altText: `為您找到附近的${sport}場地（由近到遠）`,
+    altText: `為您找到附近的${sport}場地`,
     contents: {
       type: "carousel",
       contents: bubbles,
