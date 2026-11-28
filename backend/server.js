@@ -3,6 +3,7 @@ const express = require("express");
 const axios = require("axios");
 const { messagingApi } = require("@line/bot-sdk");
 const {
+  getSportEmoji,
   generateSportChoiceMessage,
   generateDatePickerMessage,
   generateTimePickerMessage,
@@ -11,6 +12,7 @@ const {
   generateHostChoiceMessage,
   generateTotalCapacityMessage,
   generateCurrentCountMessage,
+  generateConfirmEventFlex,
   generateCreateEventFlex,
   generateSearchSportMessage,
   generateSearchLocationRequestMessage,
@@ -32,6 +34,96 @@ const client = new messagingApi.MessagingApiClient({
 app.use(express.json());
 
 const userSessions = {};
+const publishedEvents = [];
+
+async function handleBackStep(userId, replyToken) {
+  const session = userSessions[userId];
+  if (!session) {
+    await client.replyMessage({
+      replyToken,
+      messages: [
+        {
+          type: "text",
+          text: "目前沒有進行中的填寫流程，請輸入「我要揪團」重新開始。",
+        },
+      ],
+    });
+    return;
+  }
+
+  switch (session.step) {
+    case "select_date":
+      session.step = "select_sport";
+      await client.replyMessage({
+        replyToken,
+        messages: [generateSportChoiceMessage()],
+      });
+      break;
+
+    case "select_time":
+      session.step = "select_date";
+      await client.replyMessage({
+        replyToken,
+        messages: [generateDatePickerMessage(session.sport)],
+      });
+      break;
+
+    case "get_location":
+    case "select_location":
+      session.step = "select_time";
+      await client.replyMessage({
+        replyToken,
+        messages: [generateTimePickerMessage(session.sport, session.dateStr)],
+      });
+      break;
+
+    case "select_host_region":
+      session.step = "get_location";
+      await client.replyMessage({
+        replyToken,
+        messages: [
+          generateLocationRequestMessage(
+            session.sport,
+            session.dateStr,
+            session.timeStr,
+          ),
+        ],
+      });
+      break;
+
+    case "select_total_capacity":
+      session.step = "select_host_region";
+      await client.replyMessage({
+        replyToken,
+        messages: [generateHostChoiceMessage(session.locationName)],
+      });
+      break;
+
+    case "select_current_count":
+      session.step = "select_total_capacity";
+      await client.replyMessage({
+        replyToken,
+        messages: [generateTotalCapacityMessage()],
+      });
+      break;
+
+    case "confirm_event":
+      session.step = "select_current_count";
+      await client.replyMessage({
+        replyToken,
+        messages: [generateCurrentCountMessage(session.totalCapacity)],
+      });
+      break;
+
+    default:
+      session.step = "select_sport";
+      await client.replyMessage({
+        replyToken,
+        messages: [generateSportChoiceMessage()],
+      });
+      break;
+  }
+}
 
 app.get("/", function (req, res) {
   res.send("SportSync Backend is running!");
@@ -41,45 +133,51 @@ app.get("/webhook", function (req, res) {
   res.status(200).send("Webhook Verified Successfully!");
 });
 
+app.get("/api/events", function (req, res) {
+  res.json({ events: publishedEvents });
+});
+
 app.post("/webhook", async function (req, res) {
   const events = req.body.events;
 
   if (events && events.length > 0) {
     for (const event of events) {
-      const userId = event.source.userId;
+      const userId = event.source?.userId;
+      if (!userId) continue;
 
       if (event.type === "message" && event.message.type === "text") {
-        const userText = event.message.text;
+        const userText = event.message.text.trim();
+
+        if (userText === "返回上一題") {
+          await handleBackStep(userId, event.replyToken);
+          continue;
+        }
 
         if (userText === "我要揪團") {
           userSessions[userId] = { step: "select_sport" };
-          const msg = generateSportChoiceMessage();
           await client.replyMessage({
             replyToken: event.replyToken,
-            messages: [msg],
+            messages: [generateSportChoiceMessage()],
           });
         } else if (userText === "找場地" || userText === "附近場地") {
           userSessions[userId] = { step: "search_select_sport" };
-          const msg = generateSearchSportMessage();
           await client.replyMessage({
             replyToken: event.replyToken,
-            messages: [msg],
+            messages: [generateSearchSportMessage()],
           });
         } else if (userText.startsWith("找場地 運動:")) {
           const sport = userText.split("運動:")[1];
           userSessions[userId] = { step: "search_get_location", sport };
-          const msg = generateSearchLocationRequestMessage(sport);
           await client.replyMessage({
             replyToken: event.replyToken,
-            messages: [msg],
+            messages: [generateSearchLocationRequestMessage(sport)],
           });
         } else if (userText.startsWith("我要揪團 運動:")) {
           const sport = userText.split("運動:")[1];
           userSessions[userId] = { step: "select_date", sport };
-          const msg = generateDatePickerMessage(sport);
           await client.replyMessage({
             replyToken: event.replyToken,
-            messages: [msg],
+            messages: [generateDatePickerMessage(sport)],
           });
         } else if (userText.startsWith("選擇場地 ")) {
           const locationName = userText.replace("選擇場地 ", "");
@@ -88,57 +186,66 @@ app.post("/webhook", async function (req, res) {
             session.locationName = locationName;
             session.step = "select_host_region";
 
-            const msg = generateHostChoiceMessage(locationName);
             await client.replyMessage({
               replyToken: event.replyToken,
-              messages: [msg],
+              messages: [generateHostChoiceMessage(locationName)],
             });
           }
-        }
-        // 接收地區身分，直接進入「選擇 1~13 總人數」
-        else if (userText.startsWith("設定地區 ")) {
+        } else if (userText.startsWith("設定地區 ")) {
           const session = userSessions[userId];
           if (session && session.step === "select_host_region") {
             session.regionLabel = userText.replace("設定地區 ", "");
             session.step = "select_total_capacity";
 
-            const msg = generateTotalCapacityMessage();
             await client.replyMessage({
               replyToken: event.replyToken,
-              messages: [msg],
+              messages: [generateTotalCapacityMessage()],
             });
           }
-        }
-        // 接收選擇好的總人數（1 ~ 13 人），直接進入「選擇目前已有幾人」
-        else if (userText.startsWith("總人數 ")) {
+        } else if (userText.startsWith("總人數 ")) {
           const session = userSessions[userId];
           if (session && session.step === "select_total_capacity") {
             const capacity = parseInt(userText.replace("總人數 ", ""), 10);
             session.totalCapacity = isNaN(capacity) ? 4 : capacity;
             session.step = "select_current_count";
 
-            const msg = generateCurrentCountMessage(session.totalCapacity);
             await client.replyMessage({
               replyToken: event.replyToken,
-              messages: [msg],
+              messages: [generateCurrentCountMessage(session.totalCapacity)],
             });
           }
-        }
-        // 接收目前已有幾位
-        else if (userText.startsWith("目前人數 ")) {
+        } else if (userText.startsWith("目前人數 ")) {
           const session = userSessions[userId];
           if (session && session.step === "select_current_count") {
             const rawCount = userText.replace("目前人數 ", "").trim();
             session.currentCount = rawCount === "" ? 0 : parseInt(rawCount, 10);
+            session.step = "confirm_event";
 
-            const emojiMap = {
-              羽球: "🏸",
-              籃球: "🏀",
-              排球: "🏐",
-              足球: "⚽",
-              網球: "🎾",
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [generateConfirmEventFlex(session)],
+            });
+          }
+        } else if (userText === "確認發布揪團") {
+          const session = userSessions[userId];
+          if (session && session.step === "confirm_event") {
+            const emoji = getSportEmoji(session.sport);
+            const eventRecord = {
+              id: `evt_${Date.now()}`,
+              hostUserId: userId,
+              emoji,
+              sport: session.sport,
+              dateStr: session.dateStr,
+              timeStr: session.timeStr,
+              locationName: session.locationName,
+              regionLabel: session.regionLabel,
+              totalCapacity: session.totalCapacity,
+              currentCount: session.currentCount,
+              publishedToExplore: true,
+              createdAt: new Date().toISOString(),
             };
-            const emoji = emojiMap[session.sport] || "🏸";
+
+            publishedEvents.unshift(eventRecord);
 
             const flexCard = generateCreateEventFlex({
               emoji,
@@ -174,10 +281,9 @@ app.post("/webhook", async function (req, res) {
             dateStr: formattedDate,
           };
 
-          const timeMsg = generateTimePickerMessage(sport, formattedDate);
           await client.replyMessage({
             replyToken: event.replyToken,
-            messages: [timeMsg],
+            messages: [generateTimePickerMessage(sport, formattedDate)],
           });
         } else if (data.startsWith("action=select_time")) {
           const params = new URLSearchParams(data);
@@ -192,14 +298,11 @@ app.post("/webhook", async function (req, res) {
           session.step = "get_location";
           userSessions[userId] = session;
 
-          const locMsg = generateLocationRequestMessage(
-            sport,
-            dateStr,
-            selectedTime,
-          );
           await client.replyMessage({
             replyToken: event.replyToken,
-            messages: [locMsg],
+            messages: [
+              generateLocationRequestMessage(sport, dateStr, selectedTime),
+            ],
           });
         }
       } else if (
@@ -216,7 +319,6 @@ app.post("/webhook", async function (req, res) {
         const sport = session.sport;
         const apiKey = process.env.GOOGLE_MAPS_API_KEY;
 
-        // 共用：呼叫新版 Places API (New)（必須用 POST + Header 傳遞 Key）
         const searchPlacesNew = async (queryText, radiusMeters) => {
           const response = await axios.post(
             "https://places.googleapis.com/v1/places:searchText",
@@ -243,7 +345,6 @@ app.post("/webhook", async function (req, res) {
           return response.data.places || [];
         };
 
-        // 1. 處理「我要揪團」的場地搜尋（改用 Flex 輪播卡片顯示名稱、地址、看地圖與選場地）
         if (session.step === "get_location") {
           try {
             let results = await searchPlacesNew(`${sport}場`, 5000.0);
@@ -261,6 +362,7 @@ app.post("/webhook", async function (req, res) {
               venues = [{ name: "附近運動中心", address: "請自行確認地址" }];
             }
 
+            session.step = "select_location";
             const flexMsg = generateNearbyLocationsFlex(venues, sport);
             await client.replyMessage({
               replyToken: event.replyToken,
@@ -276,14 +378,24 @@ app.post("/webhook", async function (req, res) {
               messages: [
                 {
                   type: "text",
-                  text: "抱歉，尋找附近場地時發生錯誤，請直接手動輸入場地名稱：",
+                  text: "抱歉，尋找附近場地時發生錯誤，請點下方按鈕返回上一題或直接手動輸入場地名稱：",
+                  quickReply: {
+                    items: [
+                      {
+                        type: "action",
+                        action: {
+                          type: "message",
+                          label: "⬅️ 返回上一題",
+                          text: "返回上一題",
+                        },
+                      },
+                    ],
+                  },
                 },
               ],
             });
           }
-        }
-        // 2. 處理「純找場地」的搜尋
-        else if (session.step === "search_get_location") {
+        } else if (session.step === "search_get_location") {
           try {
             const results = await searchPlacesNew(`${sport}場`, 3000.0);
 

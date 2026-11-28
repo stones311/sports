@@ -1,3 +1,32 @@
+const SPORT_EMOJI_MAP = {
+  羽球: "🏸",
+  籃球: "🏀",
+  排球: "🏐",
+  足球: "⚽",
+  網球: "🎾",
+};
+
+function getSportEmoji(sport) {
+  return SPORT_EMOJI_MAP[sport] || "🏟️";
+}
+
+function appendBackButton(
+  quickReply,
+  backText = "返回上一題",
+  backLabel = "⬅️ 返回上一題",
+) {
+  const items = [...(quickReply?.items || [])];
+  items.push({
+    type: "action",
+    action: {
+      type: "message",
+      label: backLabel.substring(0, 20),
+      text: backText,
+    },
+  });
+  return { items };
+}
+
 /**
  * 步驟一：選擇運動種類
  */
@@ -53,64 +82,64 @@ function generateSportChoiceMessage() {
 }
 
 /**
- * 步驟二：使用 LINE 內建滾輪選擇日期
+ * 步驟二：使用 LINE 內建滾輪選擇日期（含返回上一題）
  */
 function generateDatePickerMessage(sport) {
   const today = new Date().toISOString().split("T")[0];
 
   return {
     type: "text",
-    text: `您選擇了【${sport}】👍\n請點擊下方按鈕選擇活動日期：`,
-    quickReply: {
+    text: `您選擇了【${sport}】👍\n請點擊下方按鈕選擇活動日期（填錯可點返回上一題）：`,
+    quickReply: appendBackButton({
       items: [
         {
           type: "action",
           action: {
             type: "datetimepicker",
             label: "📅 選擇日期",
-            data: `action=select_date&sport=${sport}`,
+            data: `action=select_date&sport=${encodeURIComponent(sport)}`,
             mode: "date",
             initial: today,
             min: today,
           },
         },
       ],
-    },
+    }),
   };
 }
 
 /**
- * 步驟三：使用 LINE 內建滾輪選擇時間
+ * 步驟三：使用 LINE 內建滾輪選擇時間（含返回上一題）
  */
 function generateTimePickerMessage(sport, dateStr) {
   return {
     type: "text",
-    text: `已選擇日期【${dateStr}】👍\n請點擊下方按鈕選擇開始時間：`,
-    quickReply: {
+    text: `已選擇日期【${dateStr}】👍\n請點擊下方按鈕選擇開始時間（填錯可點返回上一題）：`,
+    quickReply: appendBackButton({
       items: [
         {
           type: "action",
           action: {
             type: "datetimepicker",
             label: "⏰ 選擇時間",
-            data: `action=select_time&sport=${sport}&date=${dateStr}`,
+            data: `action=select_time&sport=${encodeURIComponent(sport)}&date=${encodeURIComponent(dateStr)}`,
             mode: "time",
             initial: "14:00",
           },
         },
       ],
-    },
+    }),
   };
 }
 
 /**
- * 步驟四：要求傳送目前 GPS 位置
+ * 步驟四：要求傳送目前 GPS 位置（含返回上一題）
  */
 function generateLocationRequestMessage(sport, dateStr, timeStr) {
   return {
     type: "text",
     text: `已選擇【${dateStr} ${timeStr}】👍\n請點擊下方按鈕傳送您的目前位置，我們將為您尋找附近的${sport}場地：`,
-    quickReply: {
+    quickReply: appendBackButton({
       items: [
         {
           type: "action",
@@ -120,27 +149,7 @@ function generateLocationRequestMessage(sport, dateStr, timeStr) {
           },
         },
       ],
-    },
-  };
-}
-
-/**
- * 步驟五（備用）：顯示附近的運動場清單（Quick Reply）
- */
-function generateNearbyLocationsMessage(venues) {
-  const items = venues.slice(0, 13).map((venue) => ({
-    type: "action",
-    action: {
-      type: "message",
-      label: venue.name.substring(0, 20),
-      text: `選擇場地 ${venue.name}`,
-    },
-  }));
-
-  return {
-    type: "text",
-    text: "🏟️ 幫您找到以下附近的運動場，請點選要舉辦的場地：",
-    quickReply: { items },
+    }),
   };
 }
 
@@ -218,17 +227,22 @@ function generateNearbyLocationsFlex(venues, sport) {
       type: "carousel",
       contents: bubbles,
     },
+    quickReply: appendBackButton(
+      { items: [] },
+      "返回上一題",
+      "⬅️ 重選時間/位置",
+    ),
   };
 }
 
 /**
- * 步驟六：選擇地區身分（北中南東）
+ * 步驟六：選擇地區身分（北中南東，含返回上一題）
  */
 function generateHostChoiceMessage(locationName) {
   return {
     type: "text",
     text: `已選擇場地：${locationName} 👍\n\n請選擇您的地區身分：`,
-    quickReply: {
+    quickReply: appendBackButton({
       items: [
         {
           type: "action",
@@ -263,12 +277,12 @@ function generateHostChoiceMessage(locationName) {
           },
         },
       ],
-    },
+    }),
   };
 }
 
 /**
- * 步驟七：直接選擇總需求人數（1 ~ 13 人）
+ * 步驟七：選擇總需求人數（1 ~ 13 人，含返回上一題）
  */
 function generateTotalCapacityMessage() {
   const items = [];
@@ -286,12 +300,12 @@ function generateTotalCapacityMessage() {
   return {
     type: "text",
     text: "👥 【設定總需求人數】\n請選擇這次活動需要的總人數：",
-    quickReply: { items },
+    quickReply: appendBackButton({ items }),
   };
 }
 
 /**
- * 步驟八：選擇目前已有幾人
+ * 步驟八：選擇目前已有幾人（含返回上一題）
  */
 function generateCurrentCountMessage(totalCapacity) {
   const items = [];
@@ -310,8 +324,135 @@ function generateCurrentCountMessage(totalCapacity) {
 
   return {
     type: "text",
-    text: `總需求 ${totalCapacity} 人，請問『目前還缺幾位球友』？`,
-    quickReply: { items },
+    text: `總需求 ${totalCapacity} 人，請問『目前已有幾位球友』？`,
+    quickReply: appendBackButton({ items }),
+  };
+}
+
+/**
+ * 步驟九：發布前總確認卡片
+ */
+function generateConfirmEventFlex(eventData = {}) {
+  const emoji = getSportEmoji(eventData.sport);
+  const sport = eventData.sport || "羽球";
+  const dateStr = eventData.dateStr || "未填寫";
+  const timeStr = eventData.timeStr || "未填寫";
+  const locationName = eventData.locationName || "未填寫";
+  const regionLabel = eventData.regionLabel || "北 (北北基)";
+  const totalCapacity =
+    eventData.totalCapacity !== undefined && eventData.totalCapacity !== null
+      ? parseInt(eventData.totalCapacity, 10)
+      : 4;
+  const currentCount = Number.isInteger(eventData.currentCount)
+    ? eventData.currentCount
+    : 0;
+
+  return {
+    type: "flex",
+    altText: "請確認您的揪團資訊後再發布",
+    contents: {
+      type: "bubble",
+      size: "kilo",
+      header: {
+        type: "box",
+        layout: "vertical",
+        paddingAll: "md",
+        backgroundColor: "#1b263b",
+        contents: [
+          {
+            type: "text",
+            text: "📋 揪團資訊總確認",
+            weight: "bold",
+            size: "lg",
+            color: "#ffffff",
+          },
+          {
+            type: "text",
+            text: "請檢查以下內容是否正確，確認後再發布到探索揪團",
+            size: "xs",
+            color: "#cbd5e1",
+            wrap: true,
+            margin: "xs",
+          },
+        ],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        paddingAll: "md",
+        spacing: "sm",
+        backgroundColor: "#111111",
+        contents: [
+          {
+            type: "text",
+            text: `${emoji} 運動項目：${sport}`,
+            color: "#ffffff",
+            size: "sm",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `📅 日期時間：${dateStr} ${timeStr}`,
+            color: "#ffffff",
+            size: "sm",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `📍 運動場地：${locationName}`,
+            color: "#ffffff",
+            size: "sm",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `🗺️ 地區範圍：${regionLabel}`,
+            color: "#ffffff",
+            size: "sm",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `👥 人數設定：目前 ${currentCount} / 總共 ${totalCapacity} 人`,
+            color: "#1DB446",
+            size: "sm",
+            weight: "bold",
+            wrap: true,
+          },
+        ],
+      },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        paddingAll: "md",
+        spacing: "sm",
+        backgroundColor: "#111111",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: "#1DB446",
+            height: "sm",
+            action: {
+              type: "message",
+              label: "🚀 確認發布到探索揪團",
+              text: "確認發布揪團",
+            },
+          },
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            action: {
+              type: "message",
+              label: "⬅️ 返回上一題修改",
+              text: "返回上一題",
+            },
+          },
+        ],
+      },
+    },
+    quickReply: appendBackButton({ items: [] }),
   };
 }
 
@@ -319,7 +460,7 @@ function generateCurrentCountMessage(totalCapacity) {
  * 產生最終揪團成功的卡片
  */
 function generateCreateEventFlex(eventData = {}) {
-  const emoji = eventData.emoji || "🏸";
+  const emoji = eventData.emoji || getSportEmoji(eventData.sport);
   const sport = eventData.sport || "羽球";
   const dateStr = eventData.dateStr || "2026/03/20";
   const timeStr = eventData.timeStr || "14:00";
@@ -331,7 +472,7 @@ function generateCreateEventFlex(eventData = {}) {
     : 0;
   const totalCapacity =
     eventData.totalCapacity !== undefined && eventData.totalCapacity !== null
-      ? parseInt(eventData.totalCapacity)
+      ? parseInt(eventData.totalCapacity, 10)
       : 4;
 
   const percentage = Math.min(
@@ -384,11 +525,11 @@ function generateCreateEventFlex(eventData = {}) {
           },
           {
             type: "text",
-            text: "開放報名",
+            text: "已發布探索揪團",
             color: "#1DB446",
             align: "end",
             weight: "bold",
-            size: "sm",
+            size: "xs",
             flex: 2,
           },
         ],
@@ -643,15 +784,16 @@ function generateNearbyVenuesFlex(venues, sport) {
 }
 
 module.exports = {
+  getSportEmoji,
   generateSportChoiceMessage,
   generateDatePickerMessage,
   generateTimePickerMessage,
   generateLocationRequestMessage,
-  generateNearbyLocationsMessage,
   generateNearbyLocationsFlex,
   generateHostChoiceMessage,
   generateTotalCapacityMessage,
   generateCurrentCountMessage,
+  generateConfirmEventFlex,
   generateCreateEventFlex,
   generateSearchSportMessage,
   generateSearchLocationRequestMessage,
