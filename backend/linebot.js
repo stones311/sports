@@ -430,6 +430,8 @@ function generateConfirmEventFlex(eventData = {}) {
 
 /**
  * 產生最終揪團成功的卡片
+ * - 底部僅保留「分享揪團給朋友／社群」與「加入對應地區 LINE 社群」兩顆按鈕
+ * - 已移除「揪團已成功發布」按鈕
  */
 function generateCreateEventFlex(eventData = {}) {
   const emoji = eventData.emoji || getSportEmoji(eventData.sport);
@@ -464,6 +466,17 @@ function generateCreateEventFlex(eventData = {}) {
   const titleText = `${emoji}${regionFull}${sport}團`;
 
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationName)}`;
+
+  const shareText = [
+    `【${titleText}】揪團邀請！`,
+    `📅 日期時間：${dateStr} ${timeStr}`,
+    `📍 運動場地：${locationName}`,
+    `🗺️ 地區：${regionLabel}`,
+    `👥 人數：目前 ${currentCount} / ${totalCapacity} 人（缺 ${missingCount} 人）`,
+    `🗺️ 地圖：${mapUrl}`,
+  ].join("\n");
+
+  const lineShareUrl = `https://line.me/R/share?text=${encodeURIComponent(shareText)}`;
 
   const communityLinks = {
     北: "https://line.me/ti/g2/zI1FwvzJeuXH45-YyMA17nwj9n_gWmnvP6GoPw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default",
@@ -592,23 +605,23 @@ function generateCreateEventFlex(eventData = {}) {
           {
             type: "button",
             style: "primary",
+            color: "#007aff",
+            height: "sm",
+            action: {
+              type: "uri",
+              label: "📤 分享揪團給朋友／社群",
+              uri: lineShareUrl,
+            },
+          },
+          {
+            type: "button",
+            style: "primary",
             color: "#1DB446",
             height: "sm",
             action: {
               type: "uri",
               label: `💬 加入${regionFull}地區 LINE 社群`,
               uri: targetCommunityUrl,
-            },
-          },
-          {
-            type: "button",
-            style: "primary",
-            color: "#2E7d32",
-            height: "sm",
-            action: {
-              type: "postback",
-              label: "🎉 揪團已成功發布",
-              data: `action=done&sport=${sport}`,
             },
           },
         ],
