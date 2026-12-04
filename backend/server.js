@@ -38,7 +38,7 @@ app.use(express.static(path.join(__dirname, "public")));
 const userSessions = {};
 const publishedEvents = [];
 
-const MIN_ADVANCE_MINUTES = 15;
+const MIN_ADVANCE_MINUTES = 20;
 
 function parseTaiwanDateTimeToMs(dateStr, timeStr) {
   if (!dateStr || !timeStr) return null;
@@ -221,7 +221,7 @@ app.get("/api/venues", async function (req, res) {
             },
           },
         },
-        maxResultCount: 20,
+        maxResultCount: 15,
         languageCode: "zh-TW",
       },
       {
