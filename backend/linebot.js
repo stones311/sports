@@ -248,13 +248,13 @@ function generateNearbyLocationsFlex(venues, sport) {
 }
 
 /**
- * 步驟六：選擇總需求人數（1 ~ 12 人，含返回上一題，共 13 個 quickReply items）
+ * 步驟六：選擇總需求人數（2 ~ 12 人，含返回上一題）
  */
 function generateTotalCapacityMessage(locationName = "", errorMessage = "") {
   const prefix = errorMessage ? `⚠️ ${errorMessage}\n\n` : "";
   const locationText = locationName ? `已選擇場地：${locationName} 👍\n\n` : "";
   const items = [];
-  for (let i = 1; i <= 12; i++) {
+  for (let i = 2; i <= 12; i++) {
     items.push({
       type: "action",
       action: {
@@ -267,20 +267,21 @@ function generateTotalCapacityMessage(locationName = "", errorMessage = "") {
 
   return {
     type: "text",
-    text: `${prefix}${locationText}👥 【設定總需求人數】\n請選擇這次活動需要的總人數：`,
+    text: `${prefix}${locationText}👥 【設定總需求人數】\n請選擇這次活動需要的總人數（2 ~ 12 人）：`,
     quickReply: appendBackButton({ items }),
   };
 }
 
 /**
- * 步驟七：選擇目前缺幾位球友（顯示 1 ~ 總人數 按鈕，最少需缺 1 人，含返回上一題）
+ * 步驟七：選擇目前缺幾位球友（顯示 1 ~ (總人數 - 1) 按鈕，含返回上一題）
  */
 function generateCurrentCountMessage(totalCapacity, errorMessage = "") {
   const prefix = errorMessage ? `⚠️ ${errorMessage}\n\n` : "";
-  const safeTotal = Math.min(Math.max(parseInt(totalCapacity, 10) || 4, 1), 12);
+  const safeTotal = Math.min(Math.max(parseInt(totalCapacity, 10) || 4, 2), 12);
+  const maxMissing = safeTotal - 1;
   const items = [];
 
-  for (let i = 1; i <= safeTotal; i++) {
+  for (let i = 1; i <= maxMissing; i++) {
     items.push({
       type: "action",
       action: {
@@ -293,7 +294,7 @@ function generateCurrentCountMessage(totalCapacity, errorMessage = "") {
 
   return {
     type: "text",
-    text: `${prefix}總需求 ${safeTotal} 人，請問『目前缺幾位球友』？`,
+    text: `${prefix}總需求 ${safeTotal} 人，請問『目前缺幾位球友（1 ~ ${maxMissing} 人）』？`,
     quickReply: appendBackButton({ items }),
   };
 }
