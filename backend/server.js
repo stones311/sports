@@ -354,16 +354,14 @@ app.post("/webhook", async function (req, res) {
           };
           const capacity = parseInt(userText.replace("總人數 ", ""), 10);
 
-          if (Number.isNaN(capacity) || capacity < 2 || capacity > 12) {
+          if (Number.isNaN(capacity) || capacity < 1 || capacity > 12) {
             session.step = "select_total_capacity";
             userSessions[userId] = session;
 
             await client.replyMessage({
               replyToken: event.replyToken,
               messages: [
-                generateTotalCapacityMessage(
-                  "總人數至少需要 2 人才能揪團，請重新選擇（2 ~ 12 人）！",
-                ),
+                generateTotalCapacityMessage("總人數請選擇 1 ~ 12 人之間！"),
               ],
             });
             continue;
@@ -389,17 +387,16 @@ app.post("/webhook", async function (req, res) {
             regionLabel: "北 (北北基)",
             totalCapacity: 4,
           };
-          const totalCap = Math.max(
-            parseInt(session.totalCapacity, 10) || 4,
-            2,
+          const totalCap = Math.min(
+            Math.max(parseInt(session.totalCapacity, 10) || 4, 1),
+            12,
           );
-          const maxAllowedMissing = Math.max(totalCap - 1, 1);
           const rawNum = parseInt(
             userText.replace(/^(缺幾人|目前人數)\s*/, "").trim(),
             10,
           );
 
-          if (Number.isNaN(rawNum) || rawNum < 1) {
+          if (Number.isNaN(rawNum) || rawNum < 1 || rawNum > totalCap) {
             session.step = "select_current_count";
             userSessions[userId] = session;
 
@@ -408,16 +405,15 @@ app.post("/webhook", async function (req, res) {
               messages: [
                 generateCurrentCountMessage(
                   totalCap,
-                  "揪團至少需要缺 1 位球友（不能填 0 人或不缺人），請重新選擇！",
+                  `缺人數至少需 1 人，且不能超過總人數（請選 1 ~ ${totalCap} 人）！`,
                 ),
               ],
             });
             continue;
           }
 
-          const safeMissing = Math.min(rawNum, maxAllowedMissing);
-          session.missingCount = safeMissing;
-          session.currentCount = Math.max(totalCap - safeMissing, 1);
+          session.missingCount = rawNum;
+          session.currentCount = Math.max(totalCap - rawNum, 0);
           session.step = "confirm_event";
           userSessions[userId] = session;
 
