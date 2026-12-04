@@ -221,7 +221,7 @@ app.get("/api/venues", async function (req, res) {
             },
           },
         },
-        maxResultCount: 15,
+        maxResultCount: 20,
         languageCode: "zh-TW",
       },
       {
@@ -518,7 +518,7 @@ app.post("/webhook", async function (req, res) {
                 generateTimePickerMessage(
                   sport,
                   dateStr,
-                  `不能選擇過去或 ${MIN_ADVANCE_MINUTES} 分鐘內的時間，請至少選擇 ${MIN_ADVANCE_MINUTES} 分鐘後的時間！`,
+                  `請至少選擇 ${MIN_ADVANCE_MINUTES} 分鐘後的時間！`,
                 ),
               ],
             });

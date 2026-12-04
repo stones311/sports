@@ -43,7 +43,7 @@ function appendBackButton(
 function generateSportChoiceMessage() {
   return {
     type: "text",
-    text: "🏟️ 請問您這次想要舉辦哪一種運動？",
+    text: "🏟️ 請問您想要舉辦哪一種運動？",
     quickReply: {
       items: [
         {
@@ -234,7 +234,7 @@ function generateNearbyLocationsFlex(venues, sport) {
 
   return {
     type: "flex",
-    altText: `為您找到附近的${sport}場地（由近到遠），請左右滑動確認位置後選擇`,
+    altText: `已為您找到附近的${sport}場地，請左右滑動確認位置後選擇`,
     contents: {
       type: "carousel",
       contents: bubbles,
@@ -338,7 +338,7 @@ function generateCurrentCountMessage(totalCapacity, errorMessage = "") {
 
   return {
     type: "text",
-    text: `${prefix}總需求 ${safeTotal} 人，請問『目前缺幾位球友』（請選 1 ~ ${safeTotal} 人）？`,
+    text: `${prefix}總需求 ${safeTotal} 人，請問『目前缺幾位球友』？`,
     quickReply: appendBackButton({ items }),
   };
 }
