@@ -267,7 +267,7 @@ function generateTotalCapacityMessage(locationName = "", errorMessage = "") {
 
   return {
     type: "text",
-    text: `${prefix}${locationText}👥 【設定總需求人數】\n請選擇這次活動需要的『總人數』：`,
+    text: `${prefix}${locationText}👥 【設定總需求人數】\n請選擇活動需要的『總人數』：`,
     quickReply: appendBackButton({ items }),
   };
 }
