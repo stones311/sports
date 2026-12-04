@@ -267,7 +267,7 @@ function generateTotalCapacityMessage(locationName = "", errorMessage = "") {
 
   return {
     type: "text",
-    text: `${prefix}${locationText}👥 【設定總需求人數】\n請選擇這次活動需要的總人數（2 ~ 12 人）：`,
+    text: `${prefix}${locationText}👥 【設定總需求人數】\n請選擇這次活動需要的『總人數』：`,
     quickReply: appendBackButton({ items }),
   };
 }
@@ -294,7 +294,7 @@ function generateCurrentCountMessage(totalCapacity, errorMessage = "") {
 
   return {
     type: "text",
-    text: `${prefix}總需求 ${safeTotal} 人，請問『目前缺幾位球友（1 ~ ${maxMissing} 人）』？`,
+    text: `${prefix}總需求 ${safeTotal} 人，請問目前『缺幾位』球友？`,
     quickReply: appendBackButton({ items }),
   };
 }
