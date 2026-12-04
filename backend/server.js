@@ -38,7 +38,7 @@ app.use(express.static(path.join(__dirname, "public")));
 const userSessions = {};
 const publishedEvents = [];
 
-const MIN_ADVANCE_MINUTES = 20;
+const MIN_ADVANCE_MINUTES = 15;
 
 function parseTaiwanDateTimeToMs(dateStr, timeStr) {
   if (!dateStr || !timeStr) return null;
@@ -353,7 +353,23 @@ app.post("/webhook", async function (req, res) {
             regionLabel: "北 (北北基)",
           };
           const capacity = parseInt(userText.replace("總人數 ", ""), 10);
-          session.totalCapacity = isNaN(capacity) ? 4 : capacity;
+
+          if (Number.isNaN(capacity) || capacity < 2 || capacity > 12) {
+            session.step = "select_total_capacity";
+            userSessions[userId] = session;
+
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                generateTotalCapacityMessage(
+                  "總人數至少需要 2 人才能揪團，請重新選擇（2 ~ 12 人）！",
+                ),
+              ],
+            });
+            continue;
+          }
+
+          session.totalCapacity = capacity;
           session.step = "select_current_count";
           userSessions[userId] = session;
 
@@ -373,17 +389,35 @@ app.post("/webhook", async function (req, res) {
             regionLabel: "北 (北北基)",
             totalCapacity: 4,
           };
-          const totalCap = session.totalCapacity || 4;
+          const totalCap = Math.max(
+            parseInt(session.totalCapacity, 10) || 4,
+            2,
+          );
+          const maxAllowedMissing = Math.max(totalCap - 1, 1);
           const rawNum = parseInt(
             userText.replace(/^(缺幾人|目前人數)\s*/, "").trim(),
             10,
           );
-          const safeMissing = isNaN(rawNum)
-            ? 0
-            : Math.min(Math.max(rawNum, 0), totalCap);
 
+          if (Number.isNaN(rawNum) || rawNum < 1) {
+            session.step = "select_current_count";
+            userSessions[userId] = session;
+
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                generateCurrentCountMessage(
+                  totalCap,
+                  "揪團至少需要缺 1 位球友（不能填 0 人或不缺人），請重新選擇！",
+                ),
+              ],
+            });
+            continue;
+          }
+
+          const safeMissing = Math.min(rawNum, maxAllowedMissing);
           session.missingCount = safeMissing;
-          session.currentCount = Math.max(totalCap - safeMissing, 0);
+          session.currentCount = Math.max(totalCap - safeMissing, 1);
           session.step = "confirm_event";
           userSessions[userId] = session;
 
@@ -488,7 +522,7 @@ app.post("/webhook", async function (req, res) {
                 generateTimePickerMessage(
                   sport,
                   dateStr,
-                  `請至少選擇 ${MIN_ADVANCE_MINUTES} 分鐘後的時間！`,
+                  `不能選擇過去或 ${MIN_ADVANCE_MINUTES} 分鐘內的時間，請至少選擇 ${MIN_ADVANCE_MINUTES} 分鐘後的時間！`,
                 ),
               ],
             });
