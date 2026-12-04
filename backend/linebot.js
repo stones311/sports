@@ -430,8 +430,8 @@ function generateConfirmEventFlex(eventData = {}) {
 
 /**
  * 產生最終揪團成功的卡片
+ * - 保留「揪團者」顯示，並在分享純文字尾端附上官方帳號加好友連結
  * - 底部僅保留「分享揪團給朋友／社群」與「加入對應地區 LINE 社群」兩顆按鈕
- * - 已移除「揪團已成功發布」按鈕
  */
 function generateCreateEventFlex(eventData = {}) {
   const emoji = eventData.emoji || getSportEmoji(eventData.sport);
@@ -466,6 +466,7 @@ function generateCreateEventFlex(eventData = {}) {
   const titleText = `${emoji}${regionFull}${sport}團`;
 
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationName)}`;
+  const botAddFriendUrl = "https://line.me/R/ti/p/@451fffuh";
 
   const shareText = [
     `【${titleText}】揪團邀請！`,
@@ -474,6 +475,7 @@ function generateCreateEventFlex(eventData = {}) {
     `🗺️ 地區：${regionLabel}`,
     `👥 人數：目前 ${currentCount} / ${totalCapacity} 人（缺 ${missingCount} 人）`,
     `🗺️ 地圖：${mapUrl}`,
+    `🤖 加入官方帳號：${botAddFriendUrl}`,
   ].join("\n");
 
   const lineShareUrl = `https://line.me/R/share?text=${encodeURIComponent(shareText)}`;
