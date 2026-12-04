@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SportSync 附近運動場地地圖</title>
+ <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body, html { height: 100%; width: 100%; overflow: hidden; }
+    #map { height: 100%; width: 100%; }
+
+    /* 頂部橫向分類按鈕列（仿 Google Maps 膠囊按鈕） */
+    .filter-bar {
+      position: absolute;
+      top: 16px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 2px;
+      scrollbar-width: none;
+    }
+    .filter-bar::-webkit-scrollbar { display: none; }
+
+    .chip {
+      background: #ffffff;
+      border: 1px solid #dadce0;
+      border-radius: 20px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #3c4043;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip.active {
+      background: #1a73e8;
+      color: #ffffff;
+      border-color: #1a73e8;
+    }
+
+    /* 狀態提示條 */
+    .status-toast {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(32, 33, 36, 0.9);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      z-index: 10;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 運動分類按鈕 -->
+  <div class="filter-bar">
+    <button class="chip active" onclick="selectSport('籃球', this)">🏀 籃球</button>
+    <button class="chip" onclick="selectSport('羽球', this)">🏸 羽球</button>
+    <button class="chip" onclick="selectSport('排球', this)">🏐 排球</button>
+    <button class="chip" onclick="selectSport('足球', this)">⚽ 足球</button>
+  </div>
+
+  <div id="statusToast" class="status-toast">搜尋中...</div>
+  <div id="map"></div>
+
+  <script>
+    let map;
+    let userLocation = { lat: 25.0330, lng: 121.5654 }; // 預設台北，載入後自動抓 GPS
+    let markers = [];
+    let infoWindow;
+    let currentSport = '籃球';
+
+    function showToast(msg, duration = 2000) {
+      const toast = document.getElementById('statusToast');
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      if (duration > 0) {
+        setTimeout(() => { toast.style.display = 'none'; }, duration);
+      }
+    }
+
+    // 初始化地圖
+    function initMap() {
+      map = new google.maps.Map(document.getElementById('map'), {
+        center: userLocation,
+        zoom: 14,
+        disableDefaultUI: true,
+        zoomControl: true
+      });
+      infoWindow = new google.maps.InfoWindow();
+
+      // 取得使用者目前位置
+      if (navigator.geolocation) {
+        showToast('正在取得您的目前位置...', 0);
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            userLocation = {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude
+            };
+            map.setCenter(userLocation);
+
+            // 標記使用者自己的位置（藍點）
+            new google.maps.Marker({
+              position: userLocation,
+              map: map,
+              title: '您的目前位置',
+              icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 8,
+                fillColor: '#4285F4',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 2
+              }
+            });
+
+            searchVenues(currentSport);
+          },
+          () => {
+            showToast('無法取得定位，顯示預設區域場地');
+            searchVenues(currentSport);
+          }
+        );
+      } else {
+        searchVenues(currentSport);
+      }
+    }
+
+    // 點擊分類按鈕
+    function selectSport(sport, btnElement) {
+      document.querySelectorAll('.chip').forEach(btn => btn.classList.remove('active'));
+      btnElement.classList.add('active');
+      currentSport = sport;
+      searchVenues(sport);
+    }
+
+    // 呼叫後端 API 取得附近球場
+    async function searchVenues(sport) {
+      showToast(`正在搜尋附近的${sport}場地...`, 0);
+      // 清除舊圖釘
+      markers.forEach(m => m.setMap(null));
+      markers = [];
+
+      try {
+        const res = await fetch(`/api/venues?lat=${userLocation.lat}&lng=${userLocation.lng}&sport=${encodeURIComponent(sport)}`);
+        const places = await res.json();
+
+        if (!places || places.length === 0) {
+          showToast(`附近找不到${sport}場地`);
+          return;
+        }
+
+        places.forEach((place) => {
+          if (!place.location) return;
+          const marker = new google.maps.Marker({
+            position: { lat: place.location.latitude, lng: place.location.longitude },
+            map: map,
+            title: place.displayName?.text || '運動場地'
+          });
+
+          marker.addListener('click', () => {
+            const name = place.displayName?.text || '運動場地';
+            const address = place.formattedAddress || '無地址資訊';
+            const navUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}&query_place_id=${place.id}`;
+
+            infoWindow.setContent(`
+              <div style="max-width:220px; padding:4px;">
+                <h3 style="font-size:15px; margin-bottom:4px;">${name}</h3>
+                <p style="font-size:12px; color:#555; margin-bottom:8px;">${address}</p>
+                <a href="${navUrl}" target="_blank" style="display:inline-block; background:#1a73e8; color:#fff; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:12px;">開啟 Google 地圖導航</a>
+              </div>
+            `);
+            infoWindow.open(map, marker);
+          });
+
+          markers.push(marker);
+        });
+
+        showToast(`已找到 ${markers.length} 個${sport}場地`);
+      } catch (err) {
+        console.error(err);
+        showToast('搜尋場地時發生錯誤');
+      }
+    }
+  </script>
+
+  <!-- 載入 Google Maps JavaScript API（請填入你的金鑰） -->
+  <script async defer
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDnOzP5laPKwG7d-Uv-oBCkArOE-tH_0zk&callback=initMap">
+  </script>
+</body>
+</html>

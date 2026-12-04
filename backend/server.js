@@ -32,6 +32,8 @@ const client = new messagingApi.MessagingApiClient({
 });
 
 app.use(express.json());
+const path = require("path");
+app.use(express.static(path.join(__dirname, "public")));
 
 const userSessions = {};
 const publishedEvents = [];
@@ -158,6 +160,90 @@ app.get("/webhook", function (req, res) {
 
 app.get("/api/events", function (req, res) {
   res.json({ events: publishedEvents });
+});
+
+app.get("/api/venues", async function (req, res) {
+  const { lat, lng, sport } = req.query;
+  if (!lat || !lng || !sport) {
+    return res.status(400).json({ error: "缺少必要參數" });
+  }
+
+  const userLat = parseFloat(lat);
+  const userLng = parseFloat(lng);
+
+  // 針對各球類設定更精準的搜尋關鍵字
+  const queryMap = {
+    籃球: "籃球場",
+    羽球: "羽球館 羽球場",
+    排球: "排球場",
+    足球: "足球場",
+  };
+  const searchQuery = queryMap[sport] || `${sport}場`;
+
+  // 計算約 3 公里內的經緯度矩形邊界（嚴格限制搜尋範圍）
+  const latDelta = 0.027; // 約 3 公里
+  const lngDelta = 0.03;  // 約 3 公里
+
+  try {
+    const response = await axios.post(
+      "https://places.googleapis.com/v1/places:searchText",
+      {
+        textQuery: searchQuery,
+        locationRestriction: {
+          rectangle: {
+            low: {
+              latitude: userLat - latDelta,
+              longitude: userLng - lngDelta,
+            },
+            high: {
+              latitude: userLat + latDelta,
+              longitude: userLng + lngDelta,
+            },
+          },
+        },
+        maxResultCount: 15,
+        languageCode: "zh-TW",
+      },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY,
+          "X-Goog-FieldMask":
+            "places.id,places.displayName,places.formattedAddress,places.location,places.types",
+        },
+      }
+    );
+
+    const rawPlaces = response.data.places || [];
+
+    // 過濾掉明顯無關的商家（如用品店、餐廳、停車場）並確認關鍵字關聯性
+    const excludeKeywords = ["用品", "專賣店", "餐廳", "咖啡", "停車場", "飯店", "診所"];
+    const filteredPlaces = rawPlaces.filter((place) => {
+      const name = place.displayName?.text || "";
+      if (excludeKeywords.some((kw) => name.includes(kw))) return false;
+
+      // 名稱包含該運動名稱，或屬於運動場館/公園/學校設施
+      const types = place.types || [];
+      const isSportsVenue =
+        name.includes(sport) ||
+        name.includes("運動中心") ||
+        name.includes("體育館") ||
+        name.includes("運動公園") ||
+        types.includes("sports_complex") ||
+        types.includes("athletic_field") ||
+        types.includes("stadium");
+
+      return isSportsVenue;
+    });
+
+    res.json(filteredPlaces);
+  } catch (error) {
+    console.error(
+      "互動地圖查詢場地失敗：",
+      error.response?.data || error.message
+    );
+    res.status(500).json({ error: "查詢失敗" });
+  }
 });
 
 app.post("/webhook", async function (req, res) {
