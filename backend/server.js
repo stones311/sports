@@ -38,7 +38,8 @@ app.use(express.static(path.join(__dirname, "public")));
 const userSessions = {};
 const publishedEvents = [];
 
-function getTaiwanNowParts() {
+function getTaiwanNowParts(bufferMinutes = 0) {
+  const targetTime = new Date(Date.now() + bufferMinutes * 60 * 1000);
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Taipei",
     year: "numeric",
@@ -49,7 +50,7 @@ function getTaiwanNowParts() {
     hour12: false,
   });
 
-  const parts = formatter.formatToParts(new Date());
+  const parts = formatter.formatToParts(targetTime);
   const map = {};
   for (const part of parts) {
     if (part.type !== "literal") {
@@ -63,15 +64,15 @@ function getTaiwanNowParts() {
   };
 }
 
-function isPastDateTime(dateStr, timeStr) {
+function isPastDateTime(dateStr, timeStr, bufferMinutes = 0) {
   if (!dateStr || !timeStr) return false;
   const normalizedDate = dateStr.replace(/-/g, "/");
-  const now = getTaiwanNowParts();
+  const threshold = getTaiwanNowParts(bufferMinutes);
 
-  if (normalizedDate < now.dateSlash) {
+  if (normalizedDate < threshold.dateSlash) {
     return true;
   }
-  if (normalizedDate === now.dateSlash && timeStr < now.timeHM) {
+  if (normalizedDate === threshold.dateSlash && timeStr <= threshold.timeHM) {
     return true;
   }
   return false;
@@ -503,7 +504,7 @@ app.post("/webhook", async function (req, res) {
                 generateTimePickerMessage(
                   sport,
                   dateStr,
-                  "不能選擇已經過去的時間，請重新選擇未來的時間！",
+                  "不能選擇已經過去或目前這分鐘的時間，請重新選擇未來的時間！",
                 ),
               ],
             });
