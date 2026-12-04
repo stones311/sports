@@ -10,6 +10,16 @@ function getSportEmoji(sport) {
   return SPORT_EMOJI_MAP[sport] || "🏟️";
 }
 
+function getTaiwanDateString() {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  return formatter.format(new Date()); // YYYY-MM-DD
+}
+
 function appendBackButton(
   quickReply,
   backText = "返回上一題",
@@ -85,7 +95,7 @@ function generateSportChoiceMessage() {
  * 步驟二：使用 LINE 內建滾輪選擇日期（含返回上一題）
  */
 function generateDatePickerMessage(sport) {
-  const today = new Date().toISOString().split("T")[0];
+  const today = getTaiwanDateString();
 
   return {
     type: "text",
@@ -109,12 +119,14 @@ function generateDatePickerMessage(sport) {
 }
 
 /**
- * 步驟三：使用 LINE 內建滾輪選擇時間（含返回上一題）
+ * 步驟三：使用 LINE 內建滾輪選擇時間（含返回上一題與過去時間防呆提示）
  */
-function generateTimePickerMessage(sport, dateStr) {
+function generateTimePickerMessage(sport, dateStr, errorMessage = "") {
+  const prefix = errorMessage ? `⚠️ ${errorMessage}\n\n` : "";
+
   return {
     type: "text",
-    text: `已選擇日期【${dateStr}】👍\n請點擊下方按鈕選擇開始時間：`,
+    text: `${prefix}已選擇日期【${dateStr}】👍\n請點擊下方按鈕選擇開始時間：`,
     quickReply: appendBackButton({
       items: [
         {

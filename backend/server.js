@@ -1,6 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const axios = require("axios");
+const path = require("path");
 const { messagingApi } = require("@line/bot-sdk");
 const {
   getSportEmoji,
@@ -32,11 +33,49 @@ const client = new messagingApi.MessagingApiClient({
 });
 
 app.use(express.json());
-const path = require("path");
 app.use(express.static(path.join(__dirname, "public")));
 
 const userSessions = {};
 const publishedEvents = [];
+
+function getTaiwanNowParts() {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+  const parts = formatter.formatToParts(new Date());
+  const map = {};
+  for (const part of parts) {
+    if (part.type !== "literal") {
+      map[part.type] = part.value;
+    }
+  }
+
+  return {
+    dateSlash: `${map.year}/${map.month}/${map.day}`,
+    timeHM: `${map.hour}:${map.minute}`,
+  };
+}
+
+function isPastDateTime(dateStr, timeStr) {
+  if (!dateStr || !timeStr) return false;
+  const normalizedDate = dateStr.replace(/-/g, "/");
+  const now = getTaiwanNowParts();
+
+  if (normalizedDate < now.dateSlash) {
+    return true;
+  }
+  if (normalizedDate === now.dateSlash && timeStr < now.timeHM) {
+    return true;
+  }
+  return false;
+}
 
 function calcDistanceKm(lat1, lng1, lat2, lng2) {
   if (
@@ -171,7 +210,6 @@ app.get("/api/venues", async function (req, res) {
   const userLat = parseFloat(lat);
   const userLng = parseFloat(lng);
 
-  // 針對各球類設定更精準的搜尋關鍵字
   const queryMap = {
     籃球: "籃球場",
     羽球: "羽球館 羽球場",
@@ -180,9 +218,8 @@ app.get("/api/venues", async function (req, res) {
   };
   const searchQuery = queryMap[sport] || `${sport}場`;
 
-  // 計算約 3 公里內的經緯度矩形邊界（嚴格限制搜尋範圍）
-  const latDelta = 0.027; // 約 3 公里
-  const lngDelta = 0.03;  // 約 3 公里
+  const latDelta = 0.027;
+  const lngDelta = 0.03;
 
   try {
     const response = await axios.post(
@@ -211,18 +248,24 @@ app.get("/api/venues", async function (req, res) {
           "X-Goog-FieldMask":
             "places.id,places.displayName,places.formattedAddress,places.location,places.types",
         },
-      }
+      },
     );
 
     const rawPlaces = response.data.places || [];
 
-    // 過濾掉明顯無關的商家（如用品店、餐廳、停車場）並確認關鍵字關聯性
-    const excludeKeywords = ["用品", "專賣店", "餐廳", "咖啡", "停車場", "飯店", "診所"];
+    const excludeKeywords = [
+      "用品",
+      "專賣店",
+      "餐廳",
+      "咖啡",
+      "停車場",
+      "飯店",
+      "診所",
+    ];
     const filteredPlaces = rawPlaces.filter((place) => {
       const name = place.displayName?.text || "";
       if (excludeKeywords.some((kw) => name.includes(kw))) return false;
 
-      // 名稱包含該運動名稱，或屬於運動場館/公園/學校設施
       const types = place.types || [];
       const isSportsVenue =
         name.includes(sport) ||
@@ -240,7 +283,7 @@ app.get("/api/venues", async function (req, res) {
   } catch (error) {
     console.error(
       "互動地圖查詢場地失敗：",
-      error.response?.data || error.message
+      error.response?.data || error.message,
     );
     res.status(500).json({ error: "查詢失敗" });
   }
@@ -446,6 +489,26 @@ app.post("/webhook", async function (req, res) {
           const sport = params.get("sport");
           const dateStr = params.get("date");
           const selectedTime = event.postback.params.time;
+
+          if (isPastDateTime(dateStr, selectedTime)) {
+            const session = userSessions[userId] || {};
+            session.sport = sport;
+            session.dateStr = dateStr;
+            session.step = "select_time";
+            userSessions[userId] = session;
+
+            await client.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                generateTimePickerMessage(
+                  sport,
+                  dateStr,
+                  "不能選擇已經過去的時間，請重新選擇未來的時間！",
+                ),
+              ],
+            });
+            continue;
+          }
 
           const session = userSessions[userId] || {};
           session.sport = sport;
