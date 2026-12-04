@@ -38,44 +38,26 @@ app.use(express.static(path.join(__dirname, "public")));
 const userSessions = {};
 const publishedEvents = [];
 
-function getTaiwanNowParts(bufferMinutes = 0) {
-  const targetTime = new Date(Date.now() + bufferMinutes * 60 * 1000);
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Taipei",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+const MIN_ADVANCE_MINUTES = 20;
 
-  const parts = formatter.formatToParts(targetTime);
-  const map = {};
-  for (const part of parts) {
-    if (part.type !== "literal") {
-      map[part.type] = part.value;
-    }
-  }
-
-  return {
-    dateSlash: `${map.year}/${map.month}/${map.day}`,
-    timeHM: `${map.hour}:${map.minute}`,
-  };
+function parseTaiwanDateTimeToMs(dateStr, timeStr) {
+  if (!dateStr || !timeStr) return null;
+  const isoDate = dateStr.trim().replace(/\//g, "-");
+  const normalizedTime =
+    timeStr.trim().length === 5 ? `${timeStr.trim()}:00` : timeStr.trim();
+  const ms = Date.parse(`${isoDate}T${normalizedTime}+08:00`);
+  return Number.isNaN(ms) ? null : ms;
 }
 
-function isPastDateTime(dateStr, timeStr, bufferMinutes = 0) {
-  if (!dateStr || !timeStr) return false;
-  const normalizedDate = dateStr.replace(/-/g, "/");
-  const threshold = getTaiwanNowParts(bufferMinutes);
-
-  if (normalizedDate < threshold.dateSlash) {
-    return true;
-  }
-  if (normalizedDate === threshold.dateSlash && timeStr <= threshold.timeHM) {
-    return true;
-  }
-  return false;
+function isWithinBufferOrPast(
+  dateStr,
+  timeStr,
+  bufferMinutes = MIN_ADVANCE_MINUTES,
+) {
+  const selectedMs = parseTaiwanDateTimeToMs(dateStr, timeStr);
+  if (selectedMs === null) return false;
+  const earliestAllowedMs = Date.now() + bufferMinutes * 60 * 1000;
+  return selectedMs < earliestAllowedMs;
 }
 
 function calcDistanceKm(lat1, lng1, lat2, lng2) {
@@ -491,7 +473,9 @@ app.post("/webhook", async function (req, res) {
           const dateStr = params.get("date");
           const selectedTime = event.postback.params.time;
 
-          if (isPastDateTime(dateStr, selectedTime)) {
+          if (
+            isWithinBufferOrPast(dateStr, selectedTime, MIN_ADVANCE_MINUTES)
+          ) {
             const session = userSessions[userId] || {};
             session.sport = sport;
             session.dateStr = dateStr;
@@ -504,7 +488,7 @@ app.post("/webhook", async function (req, res) {
                 generateTimePickerMessage(
                   sport,
                   dateStr,
-                  "不能選擇已經過去或目前這分鐘的時間，請重新選擇未來的時間！",
+                  `請至少選擇 ${MIN_ADVANCE_MINUTES} 分鐘後的時間！`,
                 ),
               ],
             });
