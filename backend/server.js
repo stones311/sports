@@ -10,7 +10,6 @@ const {
   generateTimePickerMessage,
   generateLocationRequestMessage,
   generateNearbyLocationsFlex,
-  generateHostChoiceMessage,
   generateTotalCapacityMessage,
   generateCurrentCountMessage,
   generateConfirmEventFlex,
@@ -58,6 +57,71 @@ function isWithinBufferOrPast(
   if (selectedMs === null) return false;
   const earliestAllowedMs = Date.now() + bufferMinutes * 60 * 1000;
   return selectedMs < earliestAllowedMs;
+}
+
+function detectRegionLabel(address = "", lat = null, lng = null) {
+  const addr = String(address || "");
+
+  if (
+    addr.includes("臺北") ||
+    addr.includes("台北") ||
+    addr.includes("新北") ||
+    addr.includes("基隆") ||
+    addr.includes("桃園")
+  ) {
+    return "北 (台北、新北、基隆、桃園)";
+  }
+
+  if (
+    addr.includes("新竹") ||
+    addr.includes("苗栗") ||
+    addr.includes("臺中") ||
+    addr.includes("台中") ||
+    addr.includes("彰化") ||
+    addr.includes("南投")
+  ) {
+    return "中 (新竹、苗栗、台中、彰化、南投)";
+  }
+
+  if (
+    addr.includes("雲林") ||
+    addr.includes("嘉義") ||
+    addr.includes("臺南") ||
+    addr.includes("台南") ||
+    addr.includes("高雄") ||
+    addr.includes("屏東")
+  ) {
+    return "南 (雲嘉南高屏)";
+  }
+
+  if (
+    addr.includes("宜蘭") ||
+    addr.includes("花蓮") ||
+    addr.includes("臺東") ||
+    addr.includes("台東")
+  ) {
+    return "東 (宜蘭、花蓮、台東)";
+  }
+
+  if (
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    !Number.isNaN(lat) &&
+    !Number.isNaN(lng)
+  ) {
+    if (lng > 121.25 && lat >= 22.5) {
+      return "東 (宜蘭、花蓮、台東)";
+    }
+    if (lat >= 24.65) {
+      return "北 (台北、新北、基隆、桃園)";
+    }
+    if (lat >= 23.85) {
+      return "中 (新竹、苗栗、台中、彰化、南投)";
+    }
+    return "南 (雲嘉南高屏)";
+  }
+
+  return "北 (台北、新北、基隆、桃園)";
 }
 
 function calcDistanceKm(lat1, lng1, lat2, lng2) {
@@ -124,7 +188,7 @@ async function handleBackStep(userId, replyToken) {
       });
       break;
 
-    case "select_host_region":
+    case "select_total_capacity":
       session.step = "get_location";
       await client.replyMessage({
         replyToken,
@@ -135,14 +199,6 @@ async function handleBackStep(userId, replyToken) {
             session.timeStr,
           ),
         ],
-      });
-      break;
-
-    case "select_total_capacity":
-      session.step = "select_host_region";
-      await client.replyMessage({
-        replyToken,
-        messages: [generateHostChoiceMessage(session.locationName)],
       });
       break;
 
@@ -321,22 +377,13 @@ app.post("/webhook", async function (req, res) {
             dateStr: "未填寫",
             timeStr: "未填寫",
           };
+          const selectedAddress = session.venueAddressMap?.[locationName] || "";
           session.locationName = locationName || "未命名場地";
-          session.step = "select_host_region";
-          userSessions[userId] = session;
-
-          await client.replyMessage({
-            replyToken: event.replyToken,
-            messages: [generateHostChoiceMessage(session.locationName)],
-          });
-        } else if (userText.startsWith("設定地區")) {
-          const session = userSessions[userId] || {
-            sport: "羽球",
-            dateStr: "未填寫",
-            timeStr: "未填寫",
-            locationName: "綜合運動中心",
-          };
-          session.regionLabel = userText.replace(/^設定地區\s*/, "").trim();
+          session.regionLabel = detectRegionLabel(
+            selectedAddress,
+            session.userLat,
+            session.userLng,
+          );
           session.step = "select_total_capacity";
           userSessions[userId] = session;
 
@@ -350,7 +397,7 @@ app.post("/webhook", async function (req, res) {
             dateStr: "未填寫",
             timeStr: "未填寫",
             locationName: "綜合運動中心",
-            regionLabel: "北 (北北基)",
+            regionLabel: "北 (台北、新北、基隆、桃園)",
           };
           const capacity = parseInt(userText.replace("總人數 ", ""), 10);
 
@@ -384,7 +431,7 @@ app.post("/webhook", async function (req, res) {
             dateStr: "未填寫",
             timeStr: "未填寫",
             locationName: "綜合運動中心",
-            regionLabel: "北 (北北基)",
+            regionLabel: "北 (台北、新北、基隆、桃園)",
             totalCapacity: 4,
           };
           const totalCap = Math.min(
@@ -427,7 +474,7 @@ app.post("/webhook", async function (req, res) {
             dateStr: "未填寫",
             timeStr: "未填寫",
             locationName: "綜合運動中心",
-            regionLabel: "北 (北北基)",
+            regionLabel: "北 (台北、新北、基隆、桃園)",
             totalCapacity: 4,
             currentCount: 0,
             missingCount: 4,
@@ -550,6 +597,8 @@ app.post("/webhook", async function (req, res) {
 
         const lat = event.message.latitude;
         const lng = event.message.longitude;
+        session.userLat = lat;
+        session.userLng = lng;
         const sport = session.sport;
         const apiKey = process.env.GOOGLE_MAPS_API_KEY;
 
@@ -610,6 +659,11 @@ app.post("/webhook", async function (req, res) {
               ];
             }
 
+            const venueAddressMap = {};
+            for (const v of venues) {
+              venueAddressMap[v.name] = v.address;
+            }
+            session.venueAddressMap = venueAddressMap;
             session.step = "select_location";
             const flexMsg = generateNearbyLocationsFlex(venues, sport);
             await client.replyMessage({

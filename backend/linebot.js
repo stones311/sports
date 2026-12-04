@@ -248,56 +248,11 @@ function generateNearbyLocationsFlex(venues, sport) {
 }
 
 /**
- * 步驟六：選擇地區身分（北中南東，含返回上一題）
+ * 步驟六：選擇總需求人數（1 ~ 12 人，含返回上一題，共 13 個 quickReply items）
  */
-function generateHostChoiceMessage(locationName) {
-  return {
-    type: "text",
-    text: `已選擇場地：${locationName} 👍\n\n請選擇您的地區身分：`,
-    quickReply: appendBackButton({
-      items: [
-        {
-          type: "action",
-          action: {
-            type: "message",
-            label: "🏔️ 北 (北北基)",
-            text: "設定地區 北 (北北基)",
-          },
-        },
-        {
-          type: "action",
-          action: {
-            type: "message",
-            label: "⛰️ 中 (竹苗中彰投)",
-            text: "設定地區 中 (竹苗中彰投)",
-          },
-        },
-        {
-          type: "action",
-          action: {
-            type: "message",
-            label: "🌊 南 (雲嘉南高屏)",
-            text: "設定地區 南 (雲嘉南高屏)",
-          },
-        },
-        {
-          type: "action",
-          action: {
-            type: "message",
-            label: "🌅 東 (宜花東)",
-            text: "設定地區 東 (宜花東)",
-          },
-        },
-      ],
-    }),
-  };
-}
-
-/**
- * 步驟七：選擇總需求人數（1 ~ 12 人，含返回上一題，共 13 個 quickReply items）
- */
-function generateTotalCapacityMessage(errorMessage = "") {
+function generateTotalCapacityMessage(locationName = "", errorMessage = "") {
   const prefix = errorMessage ? `⚠️ ${errorMessage}\n\n` : "";
+  const locationText = locationName ? `已選擇場地：${locationName} 👍\n\n` : "";
   const items = [];
   for (let i = 1; i <= 12; i++) {
     items.push({
@@ -312,13 +267,13 @@ function generateTotalCapacityMessage(errorMessage = "") {
 
   return {
     type: "text",
-    text: `${prefix}👥 【設定總需求人數】\n請選擇這次活動需要的總人數：`,
+    text: `${prefix}${locationText}👥 【設定總需求人數】\n請選擇這次活動需要的總人數：`,
     quickReply: appendBackButton({ items }),
   };
 }
 
 /**
- * 步驟八：選擇目前缺幾位球友（顯示 1 ~ 總人數 按鈕，最少需缺 1 人，含返回上一題）
+ * 步驟七：選擇目前缺幾位球友（顯示 1 ~ 總人數 按鈕，最少需缺 1 人，含返回上一題）
  */
 function generateCurrentCountMessage(totalCapacity, errorMessage = "") {
   const prefix = errorMessage ? `⚠️ ${errorMessage}\n\n` : "";
@@ -344,7 +299,7 @@ function generateCurrentCountMessage(totalCapacity, errorMessage = "") {
 }
 
 /**
- * 步驟九：發布前總確認卡片
+ * 步驟八：發布前總確認卡片
  */
 function generateConfirmEventFlex(eventData = {}) {
   const emoji = getSportEmoji(eventData.sport);
@@ -352,7 +307,7 @@ function generateConfirmEventFlex(eventData = {}) {
   const dateStr = eventData.dateStr || "未填寫";
   const timeStr = eventData.timeStr || "未填寫";
   const locationName = eventData.locationName || "未填寫";
-  const regionLabel = eventData.regionLabel || "北 (北北基)";
+  const regionLabel = eventData.regionLabel || "北 (台北、新北、基隆、桃園)";
   const totalCapacity =
     eventData.totalCapacity !== undefined && eventData.totalCapacity !== null
       ? parseInt(eventData.totalCapacity, 10)
@@ -423,7 +378,7 @@ function generateConfirmEventFlex(eventData = {}) {
           },
           {
             type: "text",
-            text: `🗺️ 地區範圍：${regionLabel}`,
+            text: `🗺️ 自動判定地區：${regionLabel}`,
             color: "#ffffff",
             size: "sm",
             wrap: true,
@@ -482,7 +437,7 @@ function generateCreateEventFlex(eventData = {}) {
   const dateStr = eventData.dateStr || "2026/03/20";
   const timeStr = eventData.timeStr || "14:00";
   const locationName = eventData.locationName || "綜合運動中心";
-  const regionLabel = eventData.regionLabel || "北 (北北基)";
+  const regionLabel = eventData.regionLabel || "北 (台北、新北、基隆、桃園)";
 
   const currentCount = Number.isInteger(eventData.currentCount)
     ? eventData.currentCount
@@ -501,9 +456,9 @@ function generateCreateEventFlex(eventData = {}) {
   );
 
   let regionFull = "北部";
-  if (regionLabel.includes("中")) regionFull = "中部";
-  else if (regionLabel.includes("南")) regionFull = "南部";
-  else if (regionLabel.includes("東")) regionFull = "東部";
+  if (regionLabel.startsWith("中")) regionFull = "中部";
+  else if (regionLabel.startsWith("南")) regionFull = "南部";
+  else if (regionLabel.startsWith("東")) regionFull = "東部";
 
   const hostName = `${regionFull}匿名球友`;
   const titleText = `${emoji}${regionFull}${sport}團`;
@@ -518,9 +473,9 @@ function generateCreateEventFlex(eventData = {}) {
   };
 
   let regionKey = "北";
-  if (regionLabel.includes("中")) regionKey = "中";
-  if (regionLabel.includes("南")) regionKey = "南";
-  if (regionLabel.includes("東")) regionKey = "東";
+  if (regionLabel.startsWith("中")) regionKey = "中";
+  if (regionLabel.startsWith("南")) regionKey = "南";
+  if (regionLabel.startsWith("東")) regionKey = "東";
 
   const targetCommunityUrl = communityLinks[regionKey];
 
@@ -810,7 +765,6 @@ module.exports = {
   generateTimePickerMessage,
   generateLocationRequestMessage,
   generateNearbyLocationsFlex,
-  generateHostChoiceMessage,
   generateTotalCapacityMessage,
   generateCurrentCountMessage,
   generateConfirmEventFlex,
